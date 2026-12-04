@@ -1,6 +1,6 @@
 export const PRICE_SOURCES = {
-  binance: { name: 'Binance Spot', quote: 'USDT' },
-  coinbase: { name: 'Coinbase Exchange', quote: 'USD' },
+  binance: { name: 'Binance Spot', quote: 'USDC' },
+  coinbase: { name: 'Coinbase Exchange', quote: 'USDC' },
 };
 
 export function normalizeAsset(value) {
@@ -11,18 +11,26 @@ export function feedConfig(source, asset) {
   const symbol = normalizeAsset(asset);
   if (!PRICE_SOURCES[source] || !/^[A-Z0-9]{2,10}$/.test(symbol)) return null;
   if (source === 'binance') {
-    const pair = `${symbol}USDT`;
+    const pair = `${symbol}USDC`;
     return {
       source, pair,
       url: `wss://data-stream.binance.vision/ws/${pair.toLowerCase()}@ticker`,
       subscribe: null,
     };
   }
-  const pair = `${symbol}-USD`;
+  const pair = `${symbol}-USDC`;
   return {
     source, pair,
     url: 'wss://ws-feed.exchange.coinbase.com',
     subscribe: { type: 'subscribe', product_ids: [pair], channels: ['ticker', 'heartbeat'] },
+  };
+}
+
+export function resolveTradePrices(inputs, livePriceText) {
+  return {
+    ...inputs,
+    entry: inputs.entryMode === 'live' ? livePriceText : inputs.entry,
+    mark: inputs.priceMode === 'live' ? livePriceText : inputs.mark,
   };
 }
 
@@ -43,5 +51,11 @@ export function parsePriceMessage(config, raw) {
   const price = Number(value);
   if (!Number.isFinite(price) || price <= 0) return null;
   const exchangeTime = config.source === 'binance' ? Number(payload.E) : Date.parse(payload.time);
-  return { price, priceText: String(value), exchangeTime: Number.isFinite(exchangeTime) ? exchangeTime : null };
+  const sequence = config.source === 'coinbase' && payload.sequence != null ? Number(payload.sequence) : NaN;
+  return {
+    price,
+    priceText: String(value),
+    exchangeTime: Number.isFinite(exchangeTime) ? exchangeTime : null,
+    sequence: Number.isFinite(sequence) ? sequence : null,
+  };
 }

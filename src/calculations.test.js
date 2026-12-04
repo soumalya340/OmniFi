@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateTrade, compareLeverages, DEFAULTS } from './calculations.js';
+import { calculateTrade, compareLeverages, DEFAULTS, withBasicScenario } from './calculations.js';
 
 const approx = (actual, expected, tolerance = 1e-8) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} ≠ ${expected}`);
 
@@ -56,4 +56,13 @@ test('comparison flags stops past liquidation for higher leverage', () => {
   const high = rows.find(row => row.level === 50);
   assert.ok(high.stopBeyondLiquidation);
   assert.ok(rows.find(row => row.level === 10));
+});
+
+test('disabled advanced controls cannot change the active slider P&L', () => {
+  const raw = { ...DEFAULTS, target: '60', stop: '90', openFee: '10', closeFee: '10', fundingRate: '20', fundingIntervals: '100', slippage: '50', maintenance: '20' };
+  const { trade } = calculateTrade(withBasicScenario(raw));
+  assert.equal(trade.target, null);
+  assert.equal(trade.stop, null);
+  approx(trade.atPrice(70).gross, trade.atPrice(70).net);
+  approx(trade.maintenance, 0.005);
 });

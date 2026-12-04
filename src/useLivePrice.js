@@ -17,6 +17,8 @@ export function useLivePrice(enabled, source, asset) {
     let healthTimer = null;
     let attempts = 0;
     let lastQuoteAt = null;
+    let lastSequence = null;
+    let lastExchangeTime = null;
     let unsupported = false;
 
     const update = patch => {
@@ -52,6 +54,12 @@ export function useLivePrice(enabled, source, asset) {
           socket.close();
           return;
         }
+        // A ticker gap is acceptable because each update carries a full last
+        // price. Ignore older messages so a delayed packet cannot move back.
+        if (message.sequence !== null && lastSequence !== null && message.sequence <= lastSequence) return;
+        if (message.exchangeTime !== null && lastExchangeTime !== null && message.exchangeTime < lastExchangeTime) return;
+        if (message.sequence !== null) lastSequence = message.sequence;
+        if (message.exchangeTime !== null) lastExchangeTime = message.exchangeTime;
         attempts = 0;
         lastQuoteAt = Date.now();
         clearFirstQuoteTimer();
@@ -81,6 +89,7 @@ export function useLivePrice(enabled, source, asset) {
       clearTimeout(retryTimer);
       clearInterval(healthTimer);
       if (socket) socket.close();
+      setState({ ...EMPTY, key: null });
     };
   }, [enabled, key]);
 

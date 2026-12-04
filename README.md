@@ -1,6 +1,6 @@
 # OmniFi Perp Calculator
 
-A Vite + React calculator for linear USD-margined perpetual futures. It estimates position size, net P&L, isolated liquidation price, break-even, risk/reward, fees, funding, and outcomes at different leverage levels.
+A Vite + React calculator for a linear USDC-margined perpetual position. It estimates position size, price-move P&L, isolated liquidation price, and outcomes at different leverage levels. Entry and current prices can each be entered manually or sourced from a public WebSocket stream. The scenario slider shows P&L and return on the margin committed.
 
 ## Run locally
 
@@ -19,8 +19,8 @@ npm run build
 npm run preview
 ```
 
-The production output is in `dist/`. Trade inputs are saved locally and can be shared with **Copy trade link**.
+The production output is in `dist/`. Trade inputs are saved locally and can be shared with **Copy trade link**. Live mode uses Binance Spot `ASSETUSDC` or Coinbase Exchange `ASSET-USDC`. A quote is available only for USDC markets listed by the selected exchange. If a stream disconnects, the calculator reconnects with increasing delays and marks old quotes as stale.
 
 ## Calculation scope
 
-This calculator models a linear, isolated-margin position. Fees and projected funding are included in net P&L. Funding assumes a constant rate and entry notional for the chosen number of intervals. Liquidation uses maintenance margin on mark notional and a closing fee reserve. Exchange-specific risk tiers, partial liquidation, other margin modes, and actual fill prices can change the result. Enter the rates and prices shown by your exchange before relying on an estimate.
+Margin is the user's own USDC committed to the position; position notional is margin × leverage. P&L is the price move × position quantity, before fees, funding, and slippage. Take-profit, stop-loss, and cost inputs remain in a disabled section for future use; their saved values have no effect on the active calculation. Liquidation assumes isolated margin and 0.5% maintenance. Live spot last-trade prices are reference prices, not perpetual mark prices. Exchange-specific risk tiers, partial liquidation, other margin modes, and actual fill prices can change the result.

@@ -1,11 +1,21 @@
 export const DEFAULTS = {
-  symbol: 'SOL', side: 'short', margin: '490', leverage: '10', entry: '72.44',
+  symbol: 'SOL', side: 'short', entryMode: 'manual', priceMode: 'live', priceSource: 'binance', margin: '490', leverage: '10', entry: '72.44',
   mark: '72.44', target: '70', stop: '74', maintenance: '0.5',
   openFee: '0.05', closeFee: '0.05', fundingRate: '0.01',
   fundingIntervals: '3', slippage: '0', desiredLiquidation: '78',
 };
 
 export const PRESET_LEVERAGES = [2, 3, 5, 8, 10, 12, 15, 20, 25, 50];
+
+// Keep advanced inputs in state for future use, but exclude their values from
+// the active slider calculator while those controls are disabled.
+export function withBasicScenario(raw) {
+  return {
+    ...raw,
+    target: '', stop: '', maintenance: DEFAULTS.maintenance,
+    openFee: '0', closeFee: '0', fundingRate: '0', fundingIntervals: '0', slippage: '0',
+  };
+}
 
 export function parseInput(value) {
   if (value === '' || value == null) return NaN;
