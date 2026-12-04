@@ -6,6 +6,13 @@ export const DEFAULTS = {
 };
 
 export const PRESET_LEVERAGES = [2, 3, 5, 8, 10, 12, 15, 20, 25, 50];
+export const MAX_LEVERAGE = 250;
+
+export function normalizeLeverageInput(value) {
+  if (!/^\d*$/.test(value)) return null;
+  if (value === '') return '';
+  return String(Math.max(1, Math.min(MAX_LEVERAGE, Number(value))));
+}
 
 // Keep advanced inputs in state for future use, but exclude their values from
 // the active slider calculator while those controls are disabled.
@@ -33,7 +40,10 @@ export function validateInputs(raw) {
   for (const key of optionalPrices) {
     if (raw[key] !== '' && !(parseInput(raw[key]) > 0)) errors[key] = 'Enter a price above zero.';
   }
-  if (parseInput(raw.leverage) < 1 || parseInput(raw.leverage) > 200) errors.leverage = 'Use 1–200x leverage.';
+  if (Number.isFinite(parseInput(raw.leverage)) &&
+    (!Number.isInteger(parseInput(raw.leverage)) || parseInput(raw.leverage) < 1 || parseInput(raw.leverage) > MAX_LEVERAGE)) {
+    errors.leverage = `Use a whole number from 1 to ${MAX_LEVERAGE}x.`;
+  }
   if (parseInput(raw.margin) > 0 && parseInput(raw.leverage) > 0 && parseInput(raw.entry) > 0 &&
     (!Number.isFinite(parseInput(raw.margin) * parseInput(raw.leverage)) ||
       !Number.isFinite(parseInput(raw.margin) * parseInput(raw.leverage) / parseInput(raw.entry)))) {
@@ -116,7 +126,7 @@ export function calculateTrade(raw) {
     ? 1 + openRate - desired / entry * (1 - maintenance - closeRate)
     : desired / entry * (1 + maintenance + closeRate) - 1 + openRate;
   const requiredLeverage = desiredDenominator > 0 ? 1 / desiredDenominator : null;
-  const desiredValid = requiredLeverage !== null && requiredLeverage >= 1 && requiredLeverage <= 200 &&
+  const desiredValid = requiredLeverage !== null && requiredLeverage >= 1 && requiredLeverage <= MAX_LEVERAGE &&
     (direction === 1 ? desired < entry : desired > entry);
 
   return {

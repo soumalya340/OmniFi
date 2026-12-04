@@ -21,12 +21,14 @@ test('the calculator renders its default trade through Vite', async () => {
     const { default: App } = await server.ssrLoadModule('/src/App.jsx');
     const html = renderToString(React.createElement(App));
     assert.match(html, /Position outlook/);
-    assert.match(html, /P&amp;L AT SCENARIO PRICE/);
+    assert.match(html, /P&amp;L at scenario price/);
     assert.match(html, /Leverage comparison/);
     assert.match(html, /Entry price mode/);
     assert.match(html, /Current price mode/);
     assert.match(html, /Scenario price slider/);
     assert.match(html, /COMING LATER/);
+    assert.match(html, /Increase leverage/);
+    assert.doesNotMatch(html, /Leverage presets/);
     saved = { entryMode: 'live', priceMode: 'live' };
     const waitingHtml = renderToString(React.createElement(App));
     assert.match(waitingHtml, /Live market source/);

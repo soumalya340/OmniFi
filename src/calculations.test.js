@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateTrade, compareLeverages, DEFAULTS, withBasicScenario } from './calculations.js';
+import { calculateTrade, compareLeverages, DEFAULTS, MAX_LEVERAGE, normalizeLeverageInput, withBasicScenario } from './calculations.js';
 
 const approx = (actual, expected, tolerance = 1e-8) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} ≠ ${expected}`);
 
@@ -49,6 +49,21 @@ test('invalid inputs do not produce a trade; invalid optional levels remain edit
   assert.equal(optional.trade.target, null);
   assert.ok(optional.errors.target);
   assert.equal(calculateTrade({ ...DEFAULTS, margin: '1e308', leverage: '200' }).trade, null);
+});
+
+test('leverage accepts whole numbers from 1x through 250x only', () => {
+  assert.equal(MAX_LEVERAGE, 250);
+  assert.ok(calculateTrade({ ...DEFAULTS, leverage: '250' }).trade);
+  for (const value of ['0', '10.5', '251', '-2']) {
+    const result = calculateTrade({ ...DEFAULTS, leverage: value });
+    assert.equal(result.trade, null);
+    assert.ok(result.errors.leverage);
+  }
+  assert.equal(normalizeLeverageInput('25'), '25');
+  assert.equal(normalizeLeverageInput('250'), '250');
+  assert.equal(normalizeLeverageInput('251'), '250');
+  assert.equal(normalizeLeverageInput('10.5'), null);
+  assert.equal(normalizeLeverageInput('1e2'), null);
 });
 
 test('comparison flags stops past liquidation for higher leverage', () => {
