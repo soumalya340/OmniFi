@@ -1,0 +1,131 @@
+export const DEFAULTS = {
+  symbol: 'SOL', side: 'short', margin: '490', leverage: '10', entry: '72.44',
+  mark: '72.44', target: '70', stop: '74', maintenance: '0.5',
+  openFee: '0.05', closeFee: '0.05', fundingRate: '0.01',
+  fundingIntervals: '3', slippage: '0', desiredLiquidation: '78',
+};
+
+export const PRESET_LEVERAGES = [2, 3, 5, 8, 10, 12, 15, 20, 25, 50];
+
+export function parseInput(value) {
+  if (value === '' || value == null) return NaN;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : NaN;
+}
+
+export function validateInputs(raw) {
+  const errors = {};
+  const required = ['margin', 'leverage', 'entry', 'mark'];
+  const optionalPrices = ['target', 'stop', 'desiredLiquidation'];
+  for (const key of required) {
+    if (!(parseInput(raw[key]) > 0)) errors[key] = 'Enter a number above zero.';
+  }
+  for (const key of optionalPrices) {
+    if (raw[key] !== '' && !(parseInput(raw[key]) > 0)) errors[key] = 'Enter a price above zero.';
+  }
+  if (parseInput(raw.leverage) < 1 || parseInput(raw.leverage) > 200) errors.leverage = 'Use 1–200x leverage.';
+  if (parseInput(raw.margin) > 0 && parseInput(raw.leverage) > 0 && parseInput(raw.entry) > 0 &&
+    (!Number.isFinite(parseInput(raw.margin) * parseInput(raw.leverage)) ||
+      !Number.isFinite(parseInput(raw.margin) * parseInput(raw.leverage) / parseInput(raw.entry)))) {
+    errors.margin = 'These values produce a position that is too large.';
+  }
+  for (const key of ['maintenance', 'openFee', 'closeFee', 'slippage']) {
+    const value = parseInput(raw[key]);
+    if (!(value >= 0 && value < 100)) errors[key] = 'Enter a percentage from 0 to 100.';
+  }
+  if (parseInput(raw.maintenance) + parseInput(raw.closeFee) >= 100) {
+    errors.maintenance = 'Maintenance plus closing fee must be below 100%.';
+  }
+  const fundingRate = parseInput(raw.fundingRate);
+  if (!Number.isFinite(fundingRate) || Math.abs(fundingRate) >= 100) errors.fundingRate = 'Enter a rate between −100% and 100%.';
+  const intervals = parseInput(raw.fundingIntervals);
+  if (!(intervals >= 0 && Number.isInteger(intervals) && intervals <= 1000)) errors.fundingIntervals = 'Enter 0–1,000 whole intervals.';
+  return errors;
+}
+
+export function calculateTrade(raw) {
+  const errors = validateInputs(raw);
+  if (Object.keys(errors).some(key => !['target', 'stop', 'desiredLiquidation'].includes(key))) return { errors, trade: null };
+
+  const margin = parseInput(raw.margin);
+  const leverage = parseInput(raw.leverage);
+  const entry = parseInput(raw.entry);
+  const mark = parseInput(raw.mark);
+  const direction = raw.side === 'long' ? 1 : -1;
+  const maintenance = parseInput(raw.maintenance) / 100;
+  const openRate = parseInput(raw.openFee) / 100;
+  const closeRate = parseInput(raw.closeFee) / 100;
+  const fundingRate = parseInput(raw.fundingRate) / 100;
+  const intervals = parseInput(raw.fundingIntervals);
+  const slippage = parseInput(raw.slippage) / 100;
+  const notional = margin * leverage;
+  const quantity = notional / entry;
+  const openingFee = notional * openRate;
+  // Positive funding is paid by longs and received by shorts. Assumes a
+  // constant rate and entry notional at every future funding interval.
+  const fundingCost = direction * notional * fundingRate * intervals;
+  const denominator = direction === 1 ? 1 - maintenance - closeRate : 1 + maintenance + closeRate;
+  const liquidationRaw = direction === 1
+    ? (entry * quantity - margin + openingFee) / (quantity * denominator)
+    : (entry * quantity + margin - openingFee) / (quantity * denominator);
+  const liquidation = Math.max(0, liquidationRaw);
+
+  const atPrice = (price, includeSlippage = false) => {
+    if (!(price > 0)) return null;
+    const execution = price * (1 - direction * (includeSlippage ? slippage : 0));
+    const gross = direction * (execution - entry) * quantity;
+    const closingFee = execution * quantity * closeRate;
+    const net = gross - openingFee - closingFee - fundingCost;
+    return { price, execution, gross, openingFee, closingFee, fundingCost, net, roe: net / margin * 100 };
+  };
+
+  const target = !errors.target && raw.target !== '' ? atPrice(parseInput(raw.target), true) : null;
+  const stop = !errors.stop && raw.stop !== '' ? atPrice(parseInput(raw.stop), true) : null;
+  const current = atPrice(mark);
+  const thresholdReached = direction === 1 ? mark <= liquidation : mark >= liquidation;
+  const stopBeyondLiquidation = !!stop && (direction === 1 ? stop.price <= liquidation : stop.price >= liquidation);
+  const targetBeyondLiquidation = !!target && (direction === 1 ? target.price <= liquidation : target.price >= liquidation);
+  const stopOnWrongSide = !!stop && direction * (stop.price - entry) >= 0;
+  const targetOnWrongSide = !!target && direction * (target.price - entry) <= 0;
+
+  // Solve net P&L = 0 for the displayed trigger price, with both fees,
+  // projected funding, and unfavorable exit slippage included.
+  const breakEvenExecution = (direction * quantity * entry + openingFee + fundingCost) / (quantity * (direction - closeRate));
+  const breakEven = breakEvenExecution / (1 - direction * slippage);
+  const targetProfit = target && !targetBeyondLiquidation ? target.net : null;
+  const stopLoss = stop && !stopBeyondLiquidation ? stop.net : null;
+  const riskReward = targetProfit > 0 && stopLoss < 0 ? targetProfit / Math.abs(stopLoss) : null;
+  const marginAtMark = margin + direction * (mark - entry) * quantity - openingFee;
+  const maintenanceAtMark = mark * quantity * (maintenance + closeRate);
+  const marginRatio = maintenanceAtMark > 0 ? marginAtMark / maintenanceAtMark : null;
+  const desired = !errors.desiredLiquidation && raw.desiredLiquidation !== '' ? parseInput(raw.desiredLiquidation) : null;
+  const desiredDenominator = desired == null ? NaN : direction === 1
+    ? 1 + openRate - desired / entry * (1 - maintenance - closeRate)
+    : desired / entry * (1 + maintenance + closeRate) - 1 + openRate;
+  const requiredLeverage = desiredDenominator > 0 ? 1 / desiredDenominator : null;
+  const desiredValid = requiredLeverage !== null && requiredLeverage >= 1 && requiredLeverage <= 200 &&
+    (direction === 1 ? desired < entry : desired > entry);
+
+  return {
+    errors,
+    trade: {
+      margin, leverage, entry, mark, direction, notional, quantity, liquidation,
+      liquidationRaw, openingFee, fundingCost, current, target, stop, atPrice,
+      breakEven, riskReward, marginRatio, thresholdReached, stopBeyondLiquidation,
+      targetBeyondLiquidation, stopOnWrongSide, targetOnWrongSide,
+      distance: Math.abs(mark - liquidation),
+      distancePercent: Math.abs(mark - liquidation) / mark * 100,
+      desired, requiredLeverage: desiredValid ? requiredLeverage : null,
+      maintenance, closeRate, openRate, slippage,
+    },
+  };
+}
+
+export function compareLeverages(raw) {
+  const current = parseInput(raw.leverage);
+  const levels = [...new Set([...PRESET_LEVERAGES, current])].filter(Number.isFinite).sort((a, b) => a - b);
+  return levels.map(level => {
+    const { trade } = calculateTrade({ ...raw, leverage: String(level) });
+    return trade ? { level, ...trade } : null;
+  }).filter(Boolean);
+}
