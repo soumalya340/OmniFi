@@ -81,17 +81,20 @@ export function calculateTrade(raw) {
   const liquidation = Math.max(0, liquidationRaw);
 
   const atPrice = (price, includeSlippage = false) => {
-    if (!(price > 0)) return null;
+    if (!Number.isFinite(price) || price <= 0) return null;
     const execution = price * (1 - direction * (includeSlippage ? slippage : 0));
     const gross = direction * (execution - entry) * quantity;
     const closingFee = execution * quantity * closeRate;
     const net = gross - openingFee - closingFee - fundingCost;
-    return { price, execution, gross, openingFee, closingFee, fundingCost, net, roe: net / margin * 100 };
+    const roe = net / margin * 100;
+    if (![execution, gross, closingFee, net, roe].every(Number.isFinite)) return null;
+    return { price, execution, gross, openingFee, closingFee, fundingCost, net, roe };
   };
 
   const target = !errors.target && raw.target !== '' ? atPrice(parseInput(raw.target), true) : null;
   const stop = !errors.stop && raw.stop !== '' ? atPrice(parseInput(raw.stop), true) : null;
   const current = atPrice(mark);
+  if (!current) return { errors: { ...errors, mark: 'This price produces a result that is too large.' }, trade: null };
   const thresholdReached = direction === 1 ? mark <= liquidation : mark >= liquidation;
   const stopBeyondLiquidation = !!stop && (direction === 1 ? stop.price <= liquidation : stop.price >= liquidation);
   const targetBeyondLiquidation = !!target && (direction === 1 ? target.price <= liquidation : target.price >= liquidation);

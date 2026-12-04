@@ -66,3 +66,13 @@ test('disabled advanced controls cannot change the active slider P&L', () => {
   approx(trade.atPrice(70).gross, trade.atPrice(70).net);
   approx(trade.maintenance, 0.005);
 });
+
+test('scenario P&L scales with committed USDC margin and leverage', () => {
+  const long = calculateTrade(withBasicScenario({ ...DEFAULTS, side: 'long', margin: '100', leverage: '10', entry: '100', mark: '100' })).trade;
+  const short = calculateTrade(withBasicScenario({ ...DEFAULTS, side: 'short', margin: '100', leverage: '10', entry: '100', mark: '100' })).trade;
+  approx(long.notional, 1000);
+  approx(long.atPrice(110).gross, 100);
+  approx(long.atPrice(110).roe, 100);
+  approx(short.atPrice(110).gross, -100);
+  assert.equal(long.atPrice(Infinity), null);
+});
