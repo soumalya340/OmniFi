@@ -26,6 +26,10 @@ test('the calculator renders its default trade through Vite', async () => {
     assert.match(html, /Entry price mode/);
     assert.match(html, /Current price mode/);
     assert.match(html, /Scenario price slider/);
+    assert.match(html, /Market chart/);
+    assert.match(html, /BINANCE%3ASOLUSDC/);
+    assert.match(html, /chart by TradingView/);
+    assert.ok(html.indexOf('Market chart') < html.indexOf('Trade setup'));
     assert.match(html, /COMING LATER/);
     assert.match(html, /Increase leverage/);
     assert.doesNotMatch(html, /Leverage presets/);

@@ -3,6 +3,7 @@ import { ArrowDownRight, ArrowUpRight, Check, Copy, RotateCcw, Sun, Moon, Info, 
 import { calculateTrade, compareLeverages, DEFAULTS, MAX_LEVERAGE, normalizeLeverageInput, withBasicScenario } from './calculations.js';
 import { PRICE_SOURCES, normalizeAsset, resolveTradePrices } from './priceFeed.js';
 import { useLivePrice } from './useLivePrice.js';
+import TradingViewChart from './TradingViewChart.jsx';
 
 const STORAGE_KEY = 'omnifi-perp-calculator-v1';
 const PERCENT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
@@ -147,6 +148,8 @@ function App() {
 
     <main className="main-content">
       <section className="hero"><div><h1>Plan your <em>perp position.</em></h1><p>Set your trade, move the price, and see how your margin changes.</p></div></section>
+
+      <TradingViewChart asset={inputs.symbol} source={inputs.priceSource} theme={theme} onSourceChange={value => update('priceSource', value)} />
 
       <div className="workspace-grid">
         <section className="panel ticket-panel" aria-labelledby="ticket-title">

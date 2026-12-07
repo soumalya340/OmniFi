@@ -23,6 +23,8 @@ The production output is in `dist/`. Trade inputs are saved locally and can be s
 
 Leverage is entered as a whole number from 1× to 250×. The − and + buttons change it one step at a time.
 
+The market chart embeds TradingView's Advanced Real-Time Chart for the selected asset's Binance or Coinbase USDC spot pair. It follows the calculator's market source and light/dark theme, and can be opened on TradingView. The widget loads its own market data from TradingView; its displayed price can differ from the calculator's WebSocket last-trade price. The chart also needs access to TradingView's external widget script and iframe.
+
 ## Calculation scope
 
 Margin is the user's own USDC committed to the position; position notional is margin × leverage. P&L is the price move × position quantity, before fees, funding, and slippage. Take-profit, stop-loss, and cost inputs remain in a disabled section for future use; their saved values have no effect on the active calculation. Liquidation assumes isolated margin and 0.5% maintenance. Live spot last-trade prices are reference prices, not perpetual mark prices. Exchange-specific risk tiers, partial liquidation, other margin modes, and actual fill prices can change the result.
