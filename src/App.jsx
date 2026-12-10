@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, Copy, RotateCcw, Sun, Moon, Info, AlertTriangle, SlidersHorizontal, Crosshair, Activity, Menu, X } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, Copy, Sun, Moon, Info, AlertTriangle, SlidersHorizontal, Crosshair, Activity, Menu, X } from 'lucide-react';
 
 const ICON = { size: 16, strokeWidth: 1.5 };
 import { calculateTrade, compareLeverages, DEFAULTS, MAX_LEVERAGE, normalizeLeverageInput, withBasicScenario } from './calculations.js';
@@ -165,7 +165,6 @@ function App() {
   }, [menuOpen]);
 
   const update = (name, value) => setInputs(previous => ({ ...previous, [name]: value }));
-  const reset = () => { setInputs({ ...DEFAULTS }); setScenario(null); setActiveTab('overview'); history.replaceState(null, '', location.pathname); };
   const share = async () => {
     const url = new URL(location.href);
     url.search = new URLSearchParams(inputs).toString();
@@ -199,7 +198,7 @@ function App() {
 
       <div className="workspace-grid">
         <section className="panel ticket-panel" aria-labelledby="ticket-title">
-          <div className="panel-title-row"><div><div className="panel-kicker">Your position</div><h2 id="ticket-title">Trade setup</h2></div><button type="button" className="text-button" onClick={reset}><RotateCcw {...ICON} /> Reset</button></div>
+          <div className="panel-title-row"><div><div className="panel-kicker">Your position</div><h2 id="ticket-title">Trade setup</h2></div></div>
           <div className="direction-switch" role="group" aria-label="Position direction"><button type="button" className={inputs.side === 'long' ? 'selected long' : ''} aria-pressed={inputs.side === 'long'} onClick={() => update('side', 'long')}><ArrowUpRight {...ICON} /> Long</button><button type="button" className={inputs.side === 'short' ? 'selected short' : ''} aria-pressed={inputs.side === 'short'} onClick={() => update('side', 'short')}><ArrowDownRight {...ICON} /> Short</button></div>
 
           <div className="form-block"><div className="block-heading"><span>Position</span></div>
