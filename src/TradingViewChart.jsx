@@ -93,19 +93,19 @@ export default function TradingViewChart({ asset, source, theme, onSourceChange 
           <option value="binance">Binance</option>
           <option value="coinbase">Coinbase</option>
         </select>
-        {chartUrl && <a className="chart-open-link" href={chartUrl} target="_blank" rel="noopener noreferrer">Open full chart <ExternalLink size={15} aria-hidden="true" /></a>}
+        {chartUrl && <a className="chart-open-link" href={chartUrl} target="_blank" rel="noopener noreferrer">Open full chart <ExternalLink size={16} strokeWidth={1.5} aria-hidden="true" /></a>}
       </div>
     </div>
 
     <div className="chart-stage">
       <div ref={containerRef} className="tradingview-widget-container" aria-hidden={status !== 'ready'} />
       {status !== 'ready' && <div className={`chart-state chart-state-${status}`} role="status">
-        {status === 'invalid' ? <><strong>Enter an asset symbol to view its chart.</strong><span>Use a listed USDC market, such as BTC or SOL.</span></>
-          : status === 'unavailable' ? <><strong>TradingView could not load this chart.</strong><span>The symbol may be unavailable, or the widget may be blocked by your browser.</span></>
+        {status === 'invalid' ? <><strong>Enter an asset symbol to view its chart</strong><span>Use a listed USDC market, such as BTC or SOL.</span></>
+          : status === 'unavailable' ? <><strong>TradingView could not load this chart</strong><span>The symbol may be unavailable, or the widget may be blocked by your browser.</span></>
             : <><strong>Loading {symbol || 'market'} chart…</strong><span>TradingView will open here when the chart is ready.</span></>}
-        {status === 'unavailable' && chartUrl && <a href={chartUrl} target="_blank" rel="noopener noreferrer">Open in TradingView <ExternalLink size={14} aria-hidden="true" /></a>}
+        {status === 'unavailable' && chartUrl && <a href={chartUrl} target="_blank" rel="noopener noreferrer">Open in TradingView <ExternalLink size={16} strokeWidth={1.5} aria-hidden="true" /></a>}
       </div>}
     </div>
-    <div className="chart-footer"><span>Chart data is provided by TradingView and may differ from the live spot quote above.</span><a href={chartUrl || 'https://www.tradingview.com/'} target="_blank" rel="noopener noreferrer">{symbol || 'Market'} chart by TradingView</a></div>
+    <div className="chart-footer"><span>Chart data is provided by TradingView and may differ from the live spot quote shown here.</span><a href={chartUrl || 'https://www.tradingview.com/'} target="_blank" rel="noopener noreferrer">{symbol || 'Market'} chart by TradingView</a></div>
   </section>;
 }

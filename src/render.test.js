@@ -10,7 +10,7 @@ test('the calculator renders its default trade through Vite', async () => {
   const originalLocation = globalThis.location;
   let saved = { priceMode: 'manual' };
   globalThis.localStorage = { getItem: key => key === 'omnifi-perp-calculator-v1' ? JSON.stringify(saved) : null, setItem: () => {} };
-  globalThis.location = { search: '' };
+  globalThis.location = { search: '', hash: '' };
   const httpServer = createHttpServer();
   const server = await createServer({
     configFile: false,
@@ -30,9 +30,16 @@ test('the calculator renders its default trade through Vite', async () => {
     assert.match(html, /BINANCE%3ASOLUSDC/);
     assert.match(html, /chart by TradingView/);
     assert.ok(html.indexOf('Market chart') < html.indexOf('Trade setup'));
-    assert.match(html, /COMING LATER/);
+    assert.match(html, /Coming later/);
     assert.match(html, /Increase leverage/);
     assert.doesNotMatch(html, /Leverage presets/);
+    globalThis.location.hash = '#paper-trade';
+    const paperHtml = renderToString(React.createElement(App));
+    assert.match(paperHtml, /Open menu/);
+    assert.match(paperHtml, /Coming soon/);
+    assert.doesNotMatch(paperHtml, /10,000.00 USDC|New position|Market chart/);
+    assert.doesNotMatch(paperHtml, /Position outlook/);
+    globalThis.location.hash = '';
     saved = { entryMode: 'live', priceMode: 'live' };
     const waitingHtml = renderToString(React.createElement(App));
     assert.match(waitingHtml, /Live market source/);
