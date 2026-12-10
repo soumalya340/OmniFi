@@ -14,6 +14,8 @@ test('the calculator renders its default trade through Vite', async () => {
   const httpServer = createHttpServer();
   const server = await createServer({
     configFile: false,
+    esbuild: { jsx: 'automatic' },
+    resolve: { alias: { '@': new URL('./', import.meta.url).pathname } },
     optimizeDeps: { noDiscovery: true, entries: [] },
     server: { middlewareMode: true, hmr: { server: httpServer } },
   });

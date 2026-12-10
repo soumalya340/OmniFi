@@ -1,11 +1,28 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, Copy, Sun, Moon, Info, AlertTriangle, SlidersHorizontal, Crosshair, Activity, Menu, X } from 'lucide-react';
-
-const ICON = { size: 16, strokeWidth: 1.5 };
+import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, Copy, Sun, Moon, Info, AlertTriangle, SlidersHorizontal, Crosshair, Activity, Menu, Minus, Plus } from 'lucide-react';
 import { calculateTrade, compareLeverages, DEFAULTS, MAX_LEVERAGE, normalizeLeverageInput, withBasicScenario } from './calculations.js';
 import { PRICE_SOURCES, normalizeAsset, resolveTradePrices } from './priceFeed.js';
 import { useLivePrice } from './useLivePrice.js';
 import TradingViewChart from './TradingViewChart.jsx';
+import { cn } from '@/lib/utils';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Field as UiField, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Slider } from '@/components/ui/slider';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+
+const SOURCE_ITEMS = [
+  { value: 'binance', label: 'Binance Spot · USDC' },
+  { value: 'coinbase', label: 'Coinbase Exchange · USDC' },
+];
 
 const STORAGE_KEY = 'omnifi-perp-calculator-v1';
 const PERCENT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
@@ -63,30 +80,38 @@ function readInitial() {
   } catch { return DEFAULTS; }
 }
 
-function Field({ label, name, value, onChange, suffix, hint, error, min, step = 'any' }) {
+// A numeric input with its unit, built from shadcn Field + InputGroup.
+function Field({ label, name, value, onChange, suffix, hint, error, min, step = 'any', disabled }) {
   const id = `field-${name}`;
-  return <div className={`field ${error ? 'field-error' : ''}`}>
-    <label htmlFor={id}>{label}</label>
-    <div className="input-wrap">
-      <input id={id} name={name} type="number" inputMode="decimal" min={min} step={step} value={value} onChange={event => onChange(name, event.target.value)} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined} autoComplete="off" />
-      {suffix && <span className="input-suffix" aria-hidden="true">{suffix}</span>}
-    </div>
-    {error ? <small id={`${id}-error`} className="error-text">{error}</small> : hint ? <small id={`${id}-hint`}>{hint}</small> : null}
-  </div>;
+  return <UiField data-invalid={error ? true : undefined} data-disabled={disabled ? true : undefined}>
+    <FieldLabel htmlFor={id}>{label}</FieldLabel>
+    <InputGroup className="h-10">
+      <InputGroupInput id={id} name={name} type="number" inputMode="decimal" min={min} step={step} value={value} disabled={disabled} onChange={event => onChange(name, event.target.value)} aria-invalid={!!error} autoComplete="off" className="num" />
+      {suffix && <InputGroupAddon align="inline-end"><InputGroupText>{suffix}</InputGroupText></InputGroupAddon>}
+    </InputGroup>
+    {error ? <FieldError>{error}</FieldError> : hint ? <FieldDescription>{hint}</FieldDescription> : null}
+  </UiField>;
 }
 
 function LeverageField({ value, onChange, error }) {
   const current = Number(value);
   const step = amount => onChange('leverage', String(Math.max(1, Math.min(MAX_LEVERAGE, (Number.isInteger(current) ? current : 0) + amount))));
-  return <div className={`field ${error ? 'field-error' : ''}`}>
-    <label htmlFor="field-leverage">Leverage</label>
-    <div className="leverage-stepper">
-      <button type="button" aria-label="Decrease leverage" onClick={() => step(-1)} disabled={current <= 1}>−</button>
-      <div className="input-wrap"><input id="field-leverage" name="leverage" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={value} aria-invalid={!!error} aria-describedby={error ? 'leverage-error' : 'leverage-hint'} onChange={event => { const next = normalizeLeverageInput(event.target.value); if (next !== null) onChange('leverage', next); }} /><span className="input-suffix" aria-hidden="true">×</span></div>
-      <button type="button" aria-label="Increase leverage" onClick={() => step(1)} disabled={current >= MAX_LEVERAGE}>+</button>
-    </div>
-    {error ? <small id="leverage-error" className="error-text">{error}</small> : <small id="leverage-hint">Whole numbers only · 1–{MAX_LEVERAGE}×</small>}
-  </div>;
+  return <UiField data-invalid={error ? true : undefined}>
+    <FieldLabel htmlFor="field-leverage">Leverage</FieldLabel>
+    <InputGroup className="h-10">
+      <InputGroupAddon align="inline-start"><InputGroupButton size="icon-sm" aria-label="Decrease leverage" onClick={() => step(-1)} disabled={current <= 1}><Minus /></InputGroupButton></InputGroupAddon>
+      <InputGroupInput id="field-leverage" name="leverage" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={value} aria-invalid={!!error} className="num text-center" onChange={event => { const next = normalizeLeverageInput(event.target.value); if (next !== null) onChange('leverage', next); }} />
+      <InputGroupAddon align="inline-end"><InputGroupText>×</InputGroupText><InputGroupButton size="icon-sm" aria-label="Increase leverage" onClick={() => step(1)} disabled={current >= MAX_LEVERAGE}><Plus /></InputGroupButton></InputGroupAddon>
+    </InputGroup>
+    {error ? <FieldError>{error}</FieldError> : <FieldDescription>Whole numbers only, 1–{MAX_LEVERAGE}×</FieldDescription>}
+  </UiField>;
+}
+
+// Two to three mutually exclusive choices; Base UI toggle groups hold an array value.
+function Choice({ label, value, onChange, options, size = 'sm', className }) {
+  return <ToggleGroup aria-label={label} variant="outline" size={size} spacing={0} value={[value]} onValueChange={next => next[0] && onChange(next[0])} className={className}>
+    {options.map(option => <ToggleGroupItem key={option.value} value={option.value} className={option.className}>{option.label}</ToggleGroupItem>)}
+  </ToggleGroup>;
 }
 
 function Metric({ label, value, detail, className = '' }) {
@@ -137,7 +162,6 @@ function PriceLadder({ trade, scenarioPrice, scenarioTone }) {
 function App() {
   const [inputs, setInputs] = useState(readInitial);
   const [view, setView] = useState(() => location.hash === '#paper-trade' ? 'paper' : 'risk');
-  const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('omnifi-theme') || 'dark'; } catch { return 'dark'; } });
   const [copied, setCopied] = useState(false);
   const [scenario, setScenario] = useState(() => new URLSearchParams(location.search).get('scenario'));
@@ -157,12 +181,6 @@ function App() {
     window.addEventListener('popstate', syncView);
     return () => { window.removeEventListener('hashchange', syncView); window.removeEventListener('popstate', syncView); };
   }, []);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const closeOnEscape = event => { if (event.key === 'Escape') setMenuOpen(false); };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [menuOpen]);
 
   const update = (name, value) => setInputs(previous => ({ ...previous, [name]: value }));
   const share = async () => {
@@ -184,10 +202,28 @@ function App() {
     trade.thresholdReached && 'The selected current price has reached the estimated liquidation level.',
   ].filter(Boolean) : [];
 
+  const waitingForQuote = needsLivePrice && !livePrice.price;
+  const sliderValue = trade ? (scenarioResult ? scenarioValue : trade.mark) : 0;
+  const feedLabel = { live: 'Live', stale: 'Stale', unavailable: 'No quote', invalid: 'No quote', reconnecting: 'Reconnecting' }[livePrice.status] || 'Connecting';
+
   return <div className="app-shell">
     <header className="topbar"><div className="topbar-inner">
       <div className="brand"><span className="brand-mark"><Activity size={18} strokeWidth={1.75} aria-hidden="true" /></span><span>OmniFi<span className="brand-slash"> / </span><span className="brand-sub">{view === 'paper' ? 'Paper Trade' : 'Risk Calc'}</span></span></div>
-      <div className="top-actions"><div className="menu-wrap"><button className="icon-button menu-button" type="button" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="main-menu" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? <X {...ICON} /> : <Menu {...ICON} />}</button><nav id="main-menu" className="section-menu" aria-label="Sections" hidden={!menuOpen}><a href="#risk-calc" className={view === 'risk' ? 'active' : ''} aria-current={view === 'risk' ? 'page' : undefined} onClick={() => { setView('risk'); setMenuOpen(false); window.scrollTo(0, 0); }}>Risk Calc</a><a href="#paper-trade" className={view === 'paper' ? 'active' : ''} aria-current={view === 'paper' ? 'page' : undefined} onClick={() => { setView('paper'); setMenuOpen(false); window.scrollTo(0, 0); }}>Paper Trade</a></nav></div><button className="icon-button theme-button" type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title="Toggle theme">{theme === 'dark' ? <Sun {...ICON} /> : <Moon {...ICON} />}</button></div>
+      <div className="top-actions">
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="Open menu" />}><Menu /></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Sections</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={view} onValueChange={next => { location.hash = next === 'paper' ? 'paper-trade' : 'risk-calc'; setView(next); window.scrollTo(0, 0); }}>
+                <DropdownMenuRadioItem value="risk">Risk Calc</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="paper">Paper Trade</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button variant="outline" size="icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title="Toggle theme">{theme === 'dark' ? <Sun /> : <Moon />}</Button>
+      </div>
     </div></header>
 
     <main className="main-content">
@@ -199,54 +235,130 @@ function App() {
       <div className="workspace-grid">
         <section className="panel ticket-panel" aria-labelledby="ticket-title">
           <div className="panel-title-row"><div><div className="panel-kicker">Your position</div><h2 id="ticket-title">Trade setup</h2></div></div>
-          <div className="direction-switch" role="group" aria-label="Position direction"><button type="button" className={inputs.side === 'long' ? 'selected long' : ''} aria-pressed={inputs.side === 'long'} onClick={() => update('side', 'long')}><ArrowUpRight {...ICON} /> Long</button><button type="button" className={inputs.side === 'short' ? 'selected short' : ''} aria-pressed={inputs.side === 'short'} onClick={() => update('side', 'short')}><ArrowDownRight {...ICON} /> Short</button></div>
+          <Choice label="Position direction" size="lg" value={inputs.side} onChange={value => update('side', value)} className="mt-5 w-full" options={[
+            { value: 'long', label: <><ArrowUpRight data-icon="inline-start" /> Long</>, className: 'flex-1 aria-pressed:bg-positive/10 aria-pressed:text-positive' },
+            { value: 'short', label: <><ArrowDownRight data-icon="inline-start" /> Short</>, className: 'flex-1 aria-pressed:bg-negative/10 aria-pressed:text-negative' },
+          ]} />
 
           <div className="form-block"><div className="block-heading"><span>Position</span></div>
-            <div className="field-grid"><div className="field"><label htmlFor="symbol">Asset symbol</label><div className="input-wrap"><input id="symbol" type="text" maxLength={10} value={inputs.symbol} onChange={event => update('symbol', normalizeAsset(event.target.value))} autoComplete="off" aria-label="Asset symbol" /><span className="input-suffix">/ USDC</span></div><small>Base asset, such as BTC or SOL</small></div><Field label="Margin" name="margin" value={inputs.margin} onChange={update} suffix="USDC" error={errors.margin} min="0" /></div>
-            <LeverageField value={inputs.leverage} onChange={update} error={errors.leverage} />
-            <p className="margin-explainer"><Info {...ICON} /> <span><b>Margin is what you put in.</b> {Number(inputs.margin) > 0 && Number(inputs.leverage) > 0 ? `${money(Number(inputs.margin))} at ${number(Number(inputs.leverage), 2)}× controls about ${money(Number(inputs.margin) * Number(inputs.leverage), 0)} of position.` : 'Position size equals margin × leverage.'}</span></p>
+            <FieldGroup className="gap-4">
+              <div className="field-grid">
+                <UiField>
+                  <FieldLabel htmlFor="symbol">Asset symbol</FieldLabel>
+                  <InputGroup className="h-10"><InputGroupInput id="symbol" type="text" maxLength={10} value={inputs.symbol} onChange={event => update('symbol', normalizeAsset(event.target.value))} autoComplete="off" /><InputGroupAddon align="inline-end"><InputGroupText>/ USDC</InputGroupText></InputGroupAddon></InputGroup>
+                  <FieldDescription>Base asset, such as BTC or SOL</FieldDescription>
+                </UiField>
+                <Field label="Margin" name="margin" value={inputs.margin} onChange={update} suffix="USDC" error={errors.margin} min="0" />
+              </div>
+              <LeverageField value={inputs.leverage} onChange={update} error={errors.leverage} />
+            </FieldGroup>
+            <p className="margin-explainer"><Info size={16} strokeWidth={1.5} /> <span><b>Margin is what you put in.</b> {Number(inputs.margin) > 0 && Number(inputs.leverage) > 0 ? `${money(Number(inputs.margin))} at ${number(Number(inputs.leverage), 2)}× controls about ${money(Number(inputs.margin) * Number(inputs.leverage), 0)} of position.` : 'Position size equals margin × leverage.'}</span></p>
           </div>
 
           <div className="form-block"><div className="block-heading"><span>Price levels</span></div>
             {needsLivePrice && <div className="live-price-box">
-              <div className="live-price-top"><label htmlFor="price-source">Live market source</label><select id="price-source" value={inputs.priceSource} onChange={event => update('priceSource', event.target.value)}><option value="binance">Binance Spot · USDC</option><option value="coinbase">Coinbase Exchange · USDC</option></select></div>
-              <div className="live-price-main"><output aria-live="polite">{livePrice.price ? price(livePrice.price) : 'Waiting for quote…'}</output><span className={`feed-status feed-${livePrice.status}`}><span className="live-dot" />{livePrice.status === 'live' ? 'Live' : livePrice.status === 'stale' ? 'Stale' : livePrice.status === 'unavailable' || livePrice.status === 'invalid' ? 'No quote' : livePrice.status === 'reconnecting' ? 'Reconnecting' : 'Connecting'}</span></div>
+              <UiField orientation="horizontal" className="justify-between">
+                <FieldLabel htmlFor="price-source">Live market source</FieldLabel>
+                <Select items={SOURCE_ITEMS} value={inputs.priceSource} onValueChange={value => value && update('priceSource', value)}>
+                  <SelectTrigger id="price-source" size="sm"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectGroup>{SOURCE_ITEMS.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectGroup></SelectContent>
+                </Select>
+              </UiField>
+              <div className="live-price-main"><output aria-live="polite">{livePrice.price ? price(livePrice.price) : 'Waiting for quote…'}</output><Badge variant="outline" className={cn(livePrice.status === 'live' && 'text-positive', ['stale', 'unavailable', 'invalid'].includes(livePrice.status) && 'text-negative')}><span className="live-dot" />{feedLabel}</Badge></div>
               <p className="feed-detail">{livePrice.error || `${PRICE_SOURCES[inputs.priceSource].name} ${inputs.symbol || 'ASSET'}/${PRICE_SOURCES[inputs.priceSource].quote} last trade${livePrice.receivedAt ? ` · updated ${new Date(livePrice.receivedAt).toLocaleTimeString()}` : ''}`}</p>
               <p className="feed-note">Spot last trade, not a perp mark price. Live prices require a listed {inputs.symbol || 'asset'}/USDC market.</p>
             </div>}
-            <div className="price-control"><div className="price-control-head"><span>Entry price</span><div className="price-mode" role="group" aria-label="Entry price mode"><button type="button" className={inputs.entryMode === 'manual' ? 'active' : ''} aria-pressed={inputs.entryMode === 'manual'} onClick={() => update('entryMode', 'manual')}>Manual</button><button type="button" className={inputs.entryMode === 'live' ? 'active' : ''} aria-pressed={inputs.entryMode === 'live'} onClick={() => update('entryMode', 'live')}>Use live</button></div></div>
-              {inputs.entryMode === 'manual' ? <Field label="Your entry" name="entry" value={inputs.entry} onChange={update} suffix="USDC" error={errors.entry} min="0" /> : <><div className="selected-live-price">{livePrice.price ? price(livePrice.price) : 'Waiting for quote…'} <span>Live entry reference</span></div><small className="price-control-note">For an existing position, enter your actual fill price manually.</small></>}
+            <div className="price-control"><div className="price-control-head"><span>Entry price</span><Choice label="Entry price mode" value={inputs.entryMode} onChange={value => update('entryMode', value)} options={[{ value: 'manual', label: 'Manual' }, { value: 'live', label: 'Use live' }]} /></div>
+              {inputs.entryMode === 'manual' ? <Field label="Your entry" name="entry" value={inputs.entry} onChange={update} suffix="USDC" error={errors.entry} min="0" /> : <><div className="selected-live-price">{livePrice.price ? price(livePrice.price) : 'Waiting for quote…'} <span>Live entry reference</span></div><small className="price-control-note">For an existing position, enter your actual fill price manually</small></>}
             </div>
-            <div className="price-control"><div className="price-control-head"><span>Current / test price</span><div className="price-mode" role="group" aria-label="Current price mode"><button type="button" className={inputs.priceMode === 'live' ? 'active' : ''} aria-pressed={inputs.priceMode === 'live'} onClick={() => update('priceMode', 'live')}>Live</button><button type="button" className={inputs.priceMode === 'manual' ? 'active' : ''} aria-pressed={inputs.priceMode === 'manual'} onClick={() => update('priceMode', 'manual')}>Set price</button></div></div>
+            <div className="price-control"><div className="price-control-head"><span>Current / test price</span><Choice label="Current price mode" value={inputs.priceMode} onChange={value => update('priceMode', value)} options={[{ value: 'live', label: 'Live' }, { value: 'manual', label: 'Set price' }]} /></div>
               {inputs.priceMode === 'manual' ? <Field label="Price to test" name="mark" value={inputs.mark} onChange={update} suffix="USDC" error={errors.mark} min="0" hint="See how this price affects the position" /> : <div className="selected-live-price">{livePrice.price ? price(livePrice.price) : 'Waiting for quote…'} <span>Live current reference</span></div>}
             </div>
           </div>
 
-          <details className="assumptions disabled-section"><summary><span><SlidersHorizontal {...ICON} /> Advanced controls <span className="coming-soon">Coming later</span></span><span className="details-chevron"><ChevronDown {...ICON} /></span></summary><div className="assumptions-body"><p>Take profit, stop loss, and trading costs are kept for a future update. They do not affect the current P&L.</p><fieldset disabled><div className="field-grid"><Field label="Take profit" name="target" value={inputs.target} onChange={update} suffix="USDC" min="0" /><Field label="Stop loss" name="stop" value={inputs.stop} onChange={update} suffix="USDC" min="0" /><Field label="Maintenance margin" name="maintenance" value={inputs.maintenance} onChange={update} suffix="%" min="0" /><Field label="Opening fee" name="openFee" value={inputs.openFee} onChange={update} suffix="%" min="0" /><Field label="Closing fee" name="closeFee" value={inputs.closeFee} onChange={update} suffix="%" min="0" /><Field label="Exit slippage" name="slippage" value={inputs.slippage} onChange={update} suffix="%" min="0" /><Field label="Funding / interval" name="fundingRate" value={inputs.fundingRate} onChange={update} suffix="%" /><Field label="Funding intervals" name="fundingIntervals" value={inputs.fundingIntervals} onChange={update} min="0" step="1" /></div></fieldset></div></details>
+          <Collapsible className="pt-3">
+            <CollapsibleTrigger render={<Button variant="ghost" className="w-full justify-start text-muted-foreground [&[data-panel-open]_.details-chevron]:rotate-180" />}>
+              <SlidersHorizontal data-icon="inline-start" /> Advanced controls <Badge variant="outline">Coming later</Badge><ChevronDown data-icon="inline-end" className="details-chevron ml-auto transition-transform" />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="assumptions-body pt-2">
+              <p>Take profit, stop loss, and trading costs are kept for a future update. They do not affect the current P&L.</p>
+              <div className="field-grid">
+                <Field disabled label="Take profit" name="target" value={inputs.target} onChange={update} suffix="USDC" min="0" />
+                <Field disabled label="Stop loss" name="stop" value={inputs.stop} onChange={update} suffix="USDC" min="0" />
+                <Field disabled label="Maintenance margin" name="maintenance" value={inputs.maintenance} onChange={update} suffix="%" min="0" />
+                <Field disabled label="Opening fee" name="openFee" value={inputs.openFee} onChange={update} suffix="%" min="0" />
+                <Field disabled label="Closing fee" name="closeFee" value={inputs.closeFee} onChange={update} suffix="%" min="0" />
+                <Field disabled label="Exit slippage" name="slippage" value={inputs.slippage} onChange={update} suffix="%" min="0" />
+                <Field disabled label="Funding / interval" name="fundingRate" value={inputs.fundingRate} onChange={update} suffix="%" />
+                <Field disabled label="Funding intervals" name="fundingIntervals" value={inputs.fundingIntervals} onChange={update} min="0" step="1" />
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
         </section>
 
         <section className="panel result-panel" aria-labelledby="result-title">
           <div className="panel-title-row result-header"><div><div className="panel-kicker">Live estimate</div><h2 id="result-title">Position outlook</h2></div><span className="result-symbol">{inputs.symbol || 'ASSET'}<span> / USDC</span></span></div>
-          {!trade ? <div className="empty-result"><Crosshair size={24} strokeWidth={1.5} /><h3>{needsLivePrice && !livePrice.price ? 'Waiting for a market quote' : 'Enter a valid setup'}</h3><p>{needsLivePrice && !livePrice.price ? (livePrice.error || 'The calculator will update when a price arrives. You can also switch both price fields to manual.') : 'Margin, leverage, entry, and current price are needed to calculate the position.'}</p>{needsLivePrice && !livePrice.price && <button type="button" className="share-button" onClick={() => setInputs(previous => ({ ...previous, entryMode: 'manual', priceMode: 'manual' }))}>Use manual prices</button>}</div> : <>
-            <div className={`hero-result ${scenarioIsLiquidated || scenarioResult?.gross < 0 ? 'loss' : scenarioResult?.gross > 0 ? 'gain' : 'neutral'}`}><div className="result-topline"><span>P&L at scenario price</span><span>{inputs.side === 'long' ? 'Long' : 'Short'} · {number(trade.leverage, 2)}×</span></div><div className={`result-amount ${scenarioIsLiquidated ? 'is-word' : scenarioResult ? tone(scenarioResult.gross) : ''}`}>{scenarioIsLiquidated ? 'Liquidated' : scenarioResult ? <Amount text={signedMoney(scenarioResult.gross)} /> : '—'}</div><div className="result-footline"><span>{scenarioIsLiquidated ? 'Estimated liquidation occurs first' : scenarioResult ? `${percent(scenarioResult.roe)} return on your margin` : 'Choose a scenario price'}</span><span>Before trading costs</span></div></div>
-            <div className="slider-card"><div className="slider-heading"><span>Explore a price move</span><span>{scenarioMove === null ? '—' : `${scenarioMove > 0 ? '+' : ''}${percent(scenarioMove)} from entry`}</span></div><Field label="Scenario price" name="scenario" value={scenario === null ? editablePrice(trade.mark) : scenario} onChange={(_, value) => setScenario(value)} suffix="USDC" min="0" error={scenario !== null && !scenarioResult ? 'Enter a price above zero' : undefined} /><input className="price-slider" type="range" min={sliderMin} max={sliderMax} step="any" value={scenarioResult ? scenarioValue : trade.mark} onChange={event => setScenario(editablePrice(Number(event.target.value)))} aria-label="Scenario price slider" /><div className="slider-range"><span>{price(sliderMin)}</span><span>{price(sliderMax)}</span></div><div className="slider-presets">{[-20, -10, 0, 10, 20].map(move => <button key={move} type="button" onClick={() => setScenario(editablePrice(trade.entry * (1 + move / 100)))}>{move > 0 ? '+' : move < 0 ? '−' : ''}{Math.abs(move)}%</button>)}</div></div>
+          {!trade ? <Empty className="empty-result">
+            <EmptyHeader>
+              <EmptyMedia variant="icon"><Crosshair /></EmptyMedia>
+              <EmptyTitle>{waitingForQuote ? 'Waiting for a market quote' : 'Enter a valid setup'}</EmptyTitle>
+              <EmptyDescription>{waitingForQuote ? (livePrice.error || 'The calculator will update when a price arrives. You can also switch both price fields to manual.') : 'Margin, leverage, entry, and current price are needed to calculate the position.'}</EmptyDescription>
+            </EmptyHeader>
+            {waitingForQuote && <EmptyContent><Button variant="outline" onClick={() => setInputs(previous => ({ ...previous, entryMode: 'manual', priceMode: 'manual' }))}>Use manual prices</Button></EmptyContent>}
+          </Empty> : <>
+            <div className={`hero-result ${scenarioIsLiquidated || scenarioResult?.gross < 0 ? 'loss' : scenarioResult?.gross > 0 ? 'gain' : 'neutral'}`}><div className="result-topline"><span>P&L at scenario price</span><span>{inputs.side === 'long' ? 'Long' : 'Short'}, {number(trade.leverage, 2)}×</span></div><div className={`result-amount ${scenarioIsLiquidated ? 'is-word' : scenarioResult ? tone(scenarioResult.gross) : ''}`}>{scenarioIsLiquidated ? 'Liquidated' : scenarioResult ? <Amount text={signedMoney(scenarioResult.gross)} /> : '—'}</div><div className="result-footline"><span>{scenarioIsLiquidated ? 'Estimated liquidation occurs first' : scenarioResult ? `${percent(scenarioResult.roe)} return on your margin` : 'Choose a scenario price'}</span><span>Before trading costs</span></div></div>
+            <div className="slider-card">
+              <div className="slider-heading"><span>Explore a price move</span><span>{scenarioMove === null ? '—' : `${scenarioMove > 0 ? '+' : ''}${percent(scenarioMove)} from entry`}</span></div>
+              <Field label="Scenario price" name="scenario" value={scenario === null ? editablePrice(trade.mark) : scenario} onChange={(_, value) => setScenario(value)} suffix="USDC" min="0" error={scenario !== null && !scenarioResult ? 'Enter a price above zero' : undefined} />
+              <Slider className="my-5" aria-label="Scenario price slider" min={sliderMin} max={sliderMax} step={(sliderMax - sliderMin) / 1000 || 0.0001} value={[sliderValue]} onValueChange={next => setScenario(editablePrice(Array.isArray(next) ? next[0] : next))} />
+              <div className="slider-range"><span>{price(sliderMin)}</span><span>{price(sliderMax)}</span></div>
+              <div className="slider-presets">{[-20, -10, 0, 10, 20].map(move => <Button key={move} variant="outline" size="sm" className="num" onClick={() => setScenario(editablePrice(trade.entry * (1 + move / 100)))}>{move > 0 ? '+' : move < 0 ? '−' : ''}{Math.abs(move)}%</Button>)}</div>
+            </div>
             <div className="metric-grid"><Metric label="Margin you put in" value={money(trade.margin)} detail="Your committed funds" /><Metric label="Position size" value={money(trade.notional, 0)} detail={`${number(trade.quantity, 5)} ${inputs.symbol || 'units'}`} /><Metric label="Liquidation estimate" value={price(trade.liquidation)} detail={trade.thresholdReached ? 'Current price reached level' : `${percent(trade.distancePercent)} from current`} className="liq" /><Metric label="P&L at current price" value={trade.thresholdReached ? 'Liq. first' : signedMoney(trade.current.gross)} detail={trade.thresholdReached ? 'Estimate only' : `${percent(trade.current.roe)} on margin`} className={trade.thresholdReached ? 'negative' : tone(trade.current.gross)} /><Metric label="Per 1 USDC price move" value={money(trade.quantity)} detail="Position quantity × 1" /><Metric label="Break-even price" value={price(trade.entry)} detail="Before trading costs" /></div>
             <PriceLadder trade={trade} scenarioPrice={scenarioResult?.price} scenarioTone={scenarioIsLiquidated ? 'negative' : tone(scenarioResult?.gross)} />
-            {warnings.length > 0 && <div className="warnings" role="status">{warnings.map(warning => <div key={warning}><AlertTriangle {...ICON} /><span>{warning}</span></div>)}</div>}
-            <div className="result-bottom"><span><Info {...ICON} /> {needsLivePrice ? 'Spot last trade is a reference; check the perp mark on your exchange.' : 'Liquidation is an estimate; check your exchange.'}</span><button type="button" className="share-button" onClick={share}>{copied ? <Check {...ICON} /> : <Copy {...ICON} />}{copied ? 'Copied' : 'Copy trade link'}</button></div>
+            {warnings.length > 0 && <div className="warnings" role="status">{warnings.map(warning => <Alert key={warning}><AlertTriangle /><AlertDescription>{warning}</AlertDescription></Alert>)}</div>}
+            <div className="result-bottom"><span><Info size={16} strokeWidth={1.5} /> {needsLivePrice ? 'Spot last trade is a reference; check the perp mark on your exchange.' : 'Liquidation is an estimate; check your exchange.'}</span><Button variant="outline" onClick={share}>{copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{copied ? 'Copied' : 'Copy trade link'}</Button></div>
           </>}
         </section>
       </div>
 
       {trade && <>
-        <section className="panel analysis-panel" aria-label="Trade analysis"><div className="analysis-tabs" role="tablist" aria-label="Analysis views"><button type="button" role="tab" aria-selected={activeTab === 'overview'} className={activeTab === 'overview' ? 'active' : ''} onClick={() => setActiveTab('overview')}>Your margin</button><button type="button" role="tab" aria-selected={activeTab === 'comparison'} className={activeTab === 'comparison' ? 'active' : ''} onClick={() => setActiveTab('comparison')}>Leverage comparison</button></div>
-          {activeTab === 'overview' ? <div className="scenario-content"><div className="scenario-intro"><div><h2>What happens to your margin?</h2><p>The slider above changes the scenario price and these results.</p></div></div><div className="scenario-results"><Metric label="Your margin" value={money(trade.margin)} detail="Funds committed" /><Metric label="Position controlled" value={money(trade.notional, 0)} detail={`${number(trade.leverage, 2)}× leverage`} /><Metric label="Price move" value={scenarioMove === null ? '—' : `${scenarioMove > 0 ? '+' : ''}${percent(scenarioMove)}`} detail="From entry to scenario" /><Metric label="Return on margin" value={scenarioIsLiquidated ? 'Liquidated' : percent(scenarioResult?.roe)} detail={scenarioIsLiquidated ? 'Before scenario exit' : 'Before trading costs'} className={scenarioIsLiquidated ? 'negative' : tone(scenarioResult?.roe)} /></div></div> : <div className="comparison-content"><div className="comparison-intro"><div><h2>Same margin, different leverage</h2></div><p>P&L uses the scenario price set by the slider above.</p></div><div className="table-scroll"><table><thead><tr><th>Leverage</th><th>Position</th><th>Liquidation</th><th>Room from current</th><th>Scenario P&L</th><th>Return on margin</th></tr></thead><tbody>{comparisons.map(row => { const outcome = row.atPrice(scenarioValue); const liquidated = row.thresholdReached || (outcome && (row.direction === 1 ? scenarioValue <= row.liquidation : scenarioValue >= row.liquidation)); return <tr key={row.level} className={row.level === trade.leverage ? 'current-row' : ''}><td><span className="leverage-cell">{number(row.level, 2)}× {row.level === trade.leverage && <span>Current</span>}</span></td><td>{money(row.notional, 0)}</td><td className="liq-cell">{price(row.liquidation)}</td><td>{row.thresholdReached ? <span className="negative">Reached</span> : percent(row.distancePercent)}</td><td className={liquidated ? 'negative' : tone(outcome?.gross)}>{liquidated ? 'Liq. first' : signedMoney(outcome?.gross)}</td><td className={liquidated ? 'negative' : tone(outcome?.roe)}>{liquidated ? '—' : percent(outcome?.roe)}</td></tr>; })}</tbody></table></div></div>}
+        <section className="panel analysis-panel" aria-label="Trade analysis">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-0">
+            <TabsList variant="line" aria-label="Analysis views" className="mx-5 mt-4">
+              <TabsTrigger value="overview">Your margin</TabsTrigger>
+              <TabsTrigger value="comparison">Leverage comparison</TabsTrigger>
+            </TabsList>
+            <TabsContent value="overview" className="scenario-content">
+              <div className="scenario-intro"><div><h2>What happens to your margin?</h2><p>The slider above changes the scenario price and these results.</p></div></div>
+              <div className="scenario-results"><Metric label="Your margin" value={money(trade.margin)} detail="Funds committed" /><Metric label="Position controlled" value={money(trade.notional, 0)} detail={`${number(trade.leverage, 2)}× leverage`} /><Metric label="Price move" value={scenarioMove === null ? '—' : `${scenarioMove > 0 ? '+' : ''}${percent(scenarioMove)}`} detail="From entry to scenario" /><Metric label="Return on margin" value={scenarioIsLiquidated ? 'Liquidated' : percent(scenarioResult?.roe)} detail={scenarioIsLiquidated ? 'Before scenario exit' : 'Before trading costs'} className={scenarioIsLiquidated ? 'negative' : tone(scenarioResult?.roe)} /></div>
+            </TabsContent>
+            <TabsContent value="comparison" className="comparison-content">
+              <div className="comparison-intro"><div><h2>Same margin, different leverage</h2></div><p>P&L uses the scenario price set by the slider above.</p></div>
+              <Table className="mt-5">
+                <TableHeader><TableRow><TableHead>Leverage</TableHead><TableHead className="text-right">Position</TableHead><TableHead className="text-right">Liquidation</TableHead><TableHead className="text-right">Room from current</TableHead><TableHead className="text-right">Scenario P&L</TableHead><TableHead className="text-right">Return on margin</TableHead></TableRow></TableHeader>
+                <TableBody>{comparisons.map(row => {
+                  const outcome = row.atPrice(scenarioValue);
+                  const liquidated = row.thresholdReached || (outcome && (row.direction === 1 ? scenarioValue <= row.liquidation : scenarioValue >= row.liquidation));
+                  const isCurrent = row.level === trade.leverage;
+                  return <TableRow key={row.level} data-state={isCurrent ? 'selected' : undefined}>
+                    <TableCell className="num"><span className="leverage-cell">{number(row.level, 2)}× {isCurrent && <Badge variant="outline">Current</Badge>}</span></TableCell>
+                    <TableCell className="num text-right">{money(row.notional, 0)}</TableCell>
+                    <TableCell className="num liq-cell text-right">{price(row.liquidation)}</TableCell>
+                    <TableCell className="num text-right">{row.thresholdReached ? <span className="negative">Reached</span> : percent(row.distancePercent)}</TableCell>
+                    <TableCell className={`num text-right ${liquidated ? 'negative' : tone(outcome?.gross)}`}>{liquidated ? 'Liq. first' : signedMoney(outcome?.gross)}</TableCell>
+                    <TableCell className={`num text-right ${liquidated ? 'negative' : tone(outcome?.roe)}`}>{liquidated ? '—' : percent(outcome?.roe)}</TableCell>
+                  </TableRow>;
+                })}</TableBody>
+              </Table>
+            </TabsContent>
+          </Tabs>
         </section>
 
-        <div className="lower-grid"><section className="panel inverse-panel"><h2>Target a liquidation price</h2><p>Find the leverage that produces an estimated liquidation level at your chosen price.</p><div className="inverse-body"><Field label="Desired liquidation price" name="desiredLiquidation" value={inputs.desiredLiquidation} onChange={update} suffix="USDC" error={errors.desiredLiquidation} min="0" /><div className="inverse-answer"><span>Estimated leverage</span><strong>{trade.requiredLeverage ? `${Math.floor(trade.requiredLeverage)}×` : '—'}</strong><small>{trade.requiredLeverage ? `Rounded down · ${money(trade.margin)} margin` : 'Choose a price on the liquidation side of entry within 1–250×.'}</small></div></div></section><section className="panel notes-panel"><h2>How it works</h2><div className="formula-list"><div><p><b>Position</b> = margin × leverage. Quantity = position ÷ entry price.</p></div><div><p><b>P&L</b> = direction × (scenario price − entry price) × quantity. Trading costs are excluded.</p></div><div><p><b>Liquidation</b> assumes isolated margin and 0.5% maintenance. Exchange rules can differ.</p></div></div><div className="source-links"><a href="https://www.binance.com/en/support/faq/detail/3a55a23768cb416fb404f06ffedde4b2" target="_blank" rel="noreferrer">P&L reference <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" /></a><a href="https://www.bybit.com/en/help-center/article/UTA-Trading-Rules-Liquidation-Process" target="_blank" rel="noreferrer">Liquidation reference <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" /></a></div></section></div>
+        <div className="lower-grid"><section className="panel inverse-panel"><h2>Target a liquidation price</h2><p>Find the leverage that produces an estimated liquidation level at your chosen price.</p><div className="inverse-body"><Field label="Desired liquidation price" name="desiredLiquidation" value={inputs.desiredLiquidation} onChange={update} suffix="USDC" error={errors.desiredLiquidation} min="0" /><div className="inverse-answer"><span>Estimated leverage</span><strong>{trade.requiredLeverage ? `${Math.floor(trade.requiredLeverage)}×` : '—'}</strong><small>{trade.requiredLeverage ? `Rounded down, ${money(trade.margin)} margin` : 'Choose a price on the liquidation side of entry within 1–250×.'}</small></div></div></section><section className="panel notes-panel"><h2>How it works</h2><div className="formula-list"><div><p><b>Position</b> = margin × leverage. Quantity = position ÷ entry price.</p></div><div><p><b>P&L</b> = direction × (scenario price − entry price) × quantity. Trading costs are excluded.</p></div><div><p><b>Liquidation</b> assumes isolated margin and 0.5% maintenance. Exchange rules can differ.</p></div></div><div className="source-links"><a href="https://www.binance.com/en/support/faq/detail/3a55a23768cb416fb404f06ffedde4b2" target="_blank" rel="noreferrer">P&L reference <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" /></a><a href="https://www.bybit.com/en/help-center/article/UTA-Trading-Rules-Liquidation-Process" target="_blank" rel="noreferrer">Liquidation reference <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" /></a></div></section></div>
       </>}
       </>}
-      <footer className="footer"><span>OmniFi / {view === 'paper' ? 'Paper Trade' : 'Risk Calc'}</span><span>Planning tool · Estimates only · No orders placed</span></footer>
+      <footer className="footer"><span>OmniFi / {view === 'paper' ? 'Paper Trade' : 'Risk Calc'}</span><span>Planning tool, estimates only, no orders placed</span></footer>
     </main>
   </div>;
 }

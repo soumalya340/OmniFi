@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { tradingViewChartUrl, tradingViewSymbol } from './tradingView.js';
+import { Button } from '@/components/ui/button';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+const EXCHANGES = [{ value: 'binance', label: 'Binance' }, { value: 'coinbase', label: 'Coinbase' }];
 
 const EMBED_URL = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
 
@@ -88,12 +93,14 @@ export default function TradingViewChart({ asset, source, theme, onSourceChange 
         <p>TradingView spot chart for {symbol ? `${settledAsset}/USDC` : 'the selected asset'}. Perp mark prices may differ.</p>
       </div>
       <div className="chart-actions">
-        <label htmlFor="chart-source">Exchange</label>
-        <select id="chart-source" value={source} onChange={event => onSourceChange(event.target.value)}>
-          <option value="binance">Binance</option>
-          <option value="coinbase">Coinbase</option>
-        </select>
-        {chartUrl && <a className="chart-open-link" href={chartUrl} target="_blank" rel="noopener noreferrer">Open full chart <ExternalLink size={16} strokeWidth={1.5} aria-hidden="true" /></a>}
+        <Field orientation="horizontal" className="w-auto">
+          <FieldLabel htmlFor="chart-source">Exchange</FieldLabel>
+          <Select items={EXCHANGES} value={source} onValueChange={value => value && onSourceChange(value)}>
+            <SelectTrigger id="chart-source"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectGroup>{EXCHANGES.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectGroup></SelectContent>
+          </Select>
+        </Field>
+        {chartUrl && <Button variant="outline" nativeButton={false} render={<a href={chartUrl} target="_blank" rel="noopener noreferrer" />}>Open full chart <ExternalLink data-icon="inline-end" aria-hidden="true" /></Button>}
       </div>
     </div>
 
