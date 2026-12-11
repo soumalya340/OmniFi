@@ -38,8 +38,12 @@ test('the calculator renders its default trade through Vite', async () => {
     globalThis.location.hash = '#paper-trade';
     const paperHtml = renderToString(React.createElement(App));
     assert.match(paperHtml, /Open menu/);
+    assert.match(paperHtml, /Solo: call the next 5 or 15 minutes/);
+    assert.match(paperHtml, /id="flash-basket-tab"[^>]*disabled=""[^>]*>Basket/);
     assert.match(paperHtml, /Coming soon/);
-    assert.doesNotMatch(paperHtml, /10,000.00 USDC|New position|Market chart/);
+    assert.match(paperHtml, /Paper balance/);
+    assert.match(paperHtml, /ENTER ARENA/);
+    assert.doesNotMatch(paperHtml, /New position|Market chart/);
     assert.doesNotMatch(paperHtml, /Position outlook/);
     globalThis.location.hash = '';
     saved = { entryMode: 'live', priceMode: 'live' };

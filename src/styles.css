@@ -50,7 +50,7 @@
 }
 
 * { box-sizing: border-box; }
-html { min-width: 320px; scroll-behavior: smooth; }
+html { min-width: 320px; scroll-behavior: smooth; scroll-padding-top: 72px; }
 body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; line-height: 20px; -webkit-font-smoothing: antialiased; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -74,7 +74,7 @@ input, output, .num, .metric strong, .result-amount, .selected-live-price, .slid
 }
 
 /* Top bar and slide-out menu */
-.topbar { position: relative; z-index: 3; height: 72px; border-bottom: 1px solid var(--line-strong); background: var(--bg); }
+.topbar { position: sticky; top: 0; z-index: 3; height: 72px; border-bottom: 1px solid var(--line-strong); background: var(--bg); }
 .topbar-inner { padding: 0 24px; }
 .main-content { max-width: 1376px; margin: 0 auto; padding-left: 32px; padding-right: 32px; }
 .topbar-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -102,8 +102,6 @@ input, output, .num, .metric strong, .result-amount, .selected-live-price, .slid
 .hero { padding: 40px 0 24px; }
 .hero h1 { margin: 0 0 8px; font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -.01em; }
 .hero p { margin: 0; color: var(--fg-2); font-size: 15px; line-height: 22px; }
-.paper-placeholder { display: grid; place-items: center; min-height: calc(100vh - 160px); text-align: center; }
-.paper-placeholder h1 { margin: 0; color: var(--fg-2); font-size: 24px; line-height: 32px; font-weight: 400; }
 
 /* Panels */
 .workspace-grid { display: grid; grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); gap: 16px; align-items: start; }

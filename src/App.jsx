@@ -4,6 +4,7 @@ import { calculateTrade, compareLeverages, DEFAULTS, MAX_LEVERAGE, normalizeLeve
 import { PRICE_SOURCES, normalizeAsset, resolveTradePrices } from './priceFeed.js';
 import { useLivePrice } from './useLivePrice.js';
 import TradingViewChart from './TradingViewChart.jsx';
+import FlashTrade from './FlashTrade.jsx';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -237,7 +238,7 @@ function App() {
     </nav>
 
     <main className="main-content">
-      {view === 'paper' ? <section className="paper-placeholder" id="paper-trade" aria-labelledby="paper-placeholder-title"><h1 id="paper-placeholder-title">Coming soon</h1></section> : <>
+      {view === 'paper' ? <FlashTrade /> : <>
       <section className="hero" id="risk-calc"><div><h1>Plan your perp position</h1><p>Set your trade, move the price, and see how your margin changes</p></div></section>
 
       <TradingViewChart asset={inputs.symbol} source={inputs.priceSource} theme={theme} onSourceChange={value => update('priceSource', value)} />
