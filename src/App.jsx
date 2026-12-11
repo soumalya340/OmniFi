@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, Copy, Sun, Moon, Info, AlertTriangle, SlidersHorizontal, Crosshair, Activity, Menu, Minus, Plus } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, Copy, Info, AlertTriangle, SlidersHorizontal, Crosshair, Activity, Minus, Plus } from 'lucide-react';
 import { calculateTrade, compareLeverages, DEFAULTS, MAX_LEVERAGE, normalizeLeverageInput, withBasicScenario } from './calculations.js';
 import { PRICE_SOURCES, normalizeAsset, resolveTradePrices } from './priceFeed.js';
 import { useLivePrice } from './useLivePrice.js';
@@ -9,7 +9,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Field as UiField, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
@@ -162,7 +161,8 @@ function PriceLadder({ trade, scenarioPrice, scenarioTone }) {
 function App() {
   const [inputs, setInputs] = useState(readInitial);
   const [view, setView] = useState(() => location.hash === '#paper-trade' ? 'paper' : 'risk');
-  const [theme, setTheme] = useState(() => { try { return localStorage.getItem('omnifi-theme') || 'dark'; } catch { return 'dark'; } });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [theme] = useState(() => { try { return localStorage.getItem('omnifi-theme') || 'dark'; } catch { return 'dark'; } });
   const [copied, setCopied] = useState(false);
   const [scenario, setScenario] = useState(() => new URLSearchParams(location.search).get('scenario'));
   const [activeTab, setActiveTab] = useState('overview');
@@ -176,11 +176,22 @@ function App() {
   useEffect(() => { document.title = `${view === 'paper' ? 'Paper Trade' : 'Risk Calc'} | OmniFi`; }, [view]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(inputs)); } catch {} }, [inputs]);
   useEffect(() => {
-    const syncView = () => setView(location.hash === '#paper-trade' ? 'paper' : 'risk');
+    const syncView = () => { setView(location.hash === '#paper-trade' ? 'paper' : 'risk'); setMenuOpen(false); };
     window.addEventListener('hashchange', syncView);
     window.addEventListener('popstate', syncView);
     return () => { window.removeEventListener('hashchange', syncView); window.removeEventListener('popstate', syncView); };
   }, []);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        document.getElementById('ofi-menu-btn')?.focus();
+      }
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [menuOpen]);
 
   const update = (name, value) => setInputs(previous => ({ ...previous, [name]: value }));
   const share = async () => {
@@ -208,23 +219,22 @@ function App() {
 
   return <div className="app-shell">
     <header className="topbar"><div className="topbar-inner">
-      <div className="brand"><span className="brand-mark"><Activity size={18} strokeWidth={1.75} aria-hidden="true" /></span><span>OmniFi<span className="brand-slash"> / </span><span className="brand-sub">{view === 'paper' ? 'Paper Trade' : 'Risk Calc'}</span></span></div>
-      <div className="top-actions">
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="Open menu" />}><Menu /></DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Sections</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={view} onValueChange={next => { location.hash = next === 'paper' ? 'paper-trade' : 'risk-calc'; setView(next); window.scrollTo(0, 0); }}>
-                <DropdownMenuRadioItem value="risk">Risk Calc</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="paper">Paper Trade</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button variant="outline" size="icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title="Toggle theme">{theme === 'dark' ? <Sun /> : <Moon />}</Button>
+      <div className="ofi-left">
+        <button type="button" className="ofi-icon-btn" id="ofi-menu-btn" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="ofi-menu" onClick={() => setMenuOpen(open => !open)}>
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+            <line className="ofi-bar top" x1="3" y1="5" x2="17" y2="5" />
+            <line className="ofi-bar mid" x1="3" y1="10" x2="17" y2="10" />
+            <line className="ofi-bar bot" x1="3" y1="15" x2="17" y2="15" />
+          </svg>
+        </button>
+        <div className="brand"><span className="brand-mark"><Activity size={18} strokeWidth={1.75} aria-hidden="true" /></span><span>OmniFi<span className="brand-slash"> / </span><span className="brand-sub">{view === 'paper' ? 'Paper Trade' : 'Risk Calc'}</span></span></div>
       </div>
     </div></header>
+    <div className="ofi-scrim" id="ofi-scrim" hidden={!menuOpen} aria-hidden="true" onClick={() => setMenuOpen(false)} />
+    <nav className={`ofi-menu${menuOpen ? ' open' : ''}`} id="ofi-menu" aria-label="Main menu" aria-hidden={!menuOpen} inert={!menuOpen}>
+      <a href="#risk-calc" aria-current={view === 'risk' ? 'page' : undefined} onClick={() => { setView('risk'); setMenuOpen(false); window.scrollTo(0, 0); }}>Risk Calc</a>
+      <a href="#paper-trade" aria-current={view === 'paper' ? 'page' : undefined} onClick={() => { setView('paper'); setMenuOpen(false); window.scrollTo(0, 0); }}>Paper Trade</a>
+    </nav>
 
     <main className="main-content">
       {view === 'paper' ? <section className="paper-placeholder" id="paper-trade" aria-labelledby="paper-placeholder-title"><h1 id="paper-placeholder-title">Coming soon</h1></section> : <>
