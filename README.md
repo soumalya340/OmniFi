@@ -16,7 +16,6 @@ Open the URL printed by Vite.
 ```bash
 npm test
 npm run build
-npm run preview
 ```
 
 The production output is in `dist/`. Trade inputs are saved locally and can be shared with **Copy trade link**. Live mode uses Binance Spot `ASSETUSDC` or Coinbase Exchange `ASSET-USDC`. A quote is available only for USDC markets listed by the selected exchange. If a stream disconnects, the calculator reconnects with increasing delays and marks old quotes as stale.
@@ -25,7 +24,9 @@ Leverage is entered as a whole number from 1× to 250×. The − and + buttons c
 
 The market chart embeds TradingView's Advanced Real-Time Chart for the selected asset's Binance or Coinbase USDC spot pair. It follows the calculator's market source and light/dark theme, and can be opened on TradingView. The widget loads its own market data from TradingView; its displayed price can differ from the calculator's WebSocket last-trade price. The chart also needs access to TradingView's external widget script and iframe.
 
-Use the hamburger menu to switch between Risk Calc and Paper Trade. Paper Trade opens on Solo, a paper market game for SOL, SUI, ETH, BTC, HYPE, and ZEC with 5 or 15 minute calls, stop loss, and a 10% fee on positive settlement P&L. It starts with $10,000 in virtual funds and resets when leaving Paper Trade or reloading the page. Prices and recent candles for signals come from Binance Spot's public USDT markets; quotes refresh every five seconds. The asset arena embeds a TradingView chart for the same Binance USDT pair. Calls and balances remain simulated, and no real orders are placed. New calls and settlement pause when a quote is unavailable or over 30 seconds old. The Basket tab is disabled and marked Coming soon.
+Use the hamburger menu to switch between Risk Calc and Paper Trade. Paper Trade opens on Solo, a paper market game for SOL, SUI, ETH, BTC, HYPE, and ZEC with 5, 15 or 30 minute or 1 hour calls, stop loss, and a 10% fee on positive settlement P&L. It starts with $10,000 in virtual funds and resets when leaving Paper Trade or reloading the page. Prices and chart history come from the CoinGecko API in USD. Quotes refresh every 30 seconds; standard chart data is roughly five minutes apart. Calls and balances remain simulated, and no real orders are placed. New calls and settlement pause when a quote is unavailable or over two minutes old. The Basket tab is disabled and marked Coming soon.
+
+Paper Trade uses `/api/paper-market` to keep API credentials on the server. `npm run dev` serves this route locally, and Vercel serves `api/paper-market.js` on deployment. It works with CoinGecko's keyless API for local use. To use a paid Pro key, copy `.env.example` to `.env`, set `COINGECKO_API_KEY`, and add the same variable to the Vercel project environment. A Demo key can be set as `COINGECKO_DEMO_API_KEY` instead. Never prefix either key with `VITE_`.
 
 ## Calculation scope
 

@@ -5,3 +5,5 @@ dist/
 .claude
 .agents
 design
+.env*
+!.env.example

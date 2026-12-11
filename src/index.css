@@ -100,3 +100,9 @@
     @apply font-sans;
     }
 }
+
+/* Keep the legacy page shell and shadcn controls on the same theme ramp. */
+body {
+  background-color: var(--bg);
+  color: var(--text);
+}

@@ -1,15 +1,16 @@
 export const FLASH_TOKENS = [
-  { id: 'SOL', symbol: '◎', name: 'Solana' },
-  { id: 'SUI', symbol: '◈', name: 'Sui' },
-  { id: 'ETH', symbol: 'Ξ', name: 'Ethereum' },
-  { id: 'BTC', symbol: '₿', name: 'Bitcoin' },
-  { id: 'HYPE', symbol: '✦', name: 'Hyperliquid' },
-  { id: 'ZEC', symbol: 'ⓩ', name: 'Zcash' },
+  { id: 'SOL', symbol: '◎', name: 'Solana', coingeckoId: 'solana' },
+  { id: 'SUI', symbol: '◈', name: 'Sui', coingeckoId: 'sui' },
+  { id: 'ETH', symbol: 'Ξ', name: 'Ethereum', coingeckoId: 'ethereum' },
+  { id: 'BTC', symbol: '₿', name: 'Bitcoin', coingeckoId: 'bitcoin' },
+  { id: 'HYPE', symbol: '✦', name: 'Hyperliquid', coingeckoId: 'hyperliquid' },
+  { id: 'ZEC', symbol: 'ⓩ', name: 'Zcash', coingeckoId: 'zcash' },
 ];
 
 const STARTING_BALANCE = 10_000;
-export const FLASH_QUOTE_MAX_AGE_MS = 30_000;
+export const FLASH_QUOTE_MAX_AGE_MS = 120_000;
 const HISTORY_LENGTH = 60;
+const HISTORY_BUCKET_MS = 5 * 60_000;
 
 export function isFlashQuoteFresh(state, token, now) {
   return Number.isFinite(state.prices[token]) && state.prices[token] > 0
@@ -62,7 +63,7 @@ export function flashReducer(state, action) {
     case 'quote': {
       const { token, price, at } = action;
       if (!FLASH_TOKENS.some(item => item.id === token) || !Number.isFinite(price) || price <= 0 || !Number.isFinite(at) || (state.quoteAt[token] && at < state.quoteAt[token])) return state;
-      const bucket = Math.floor(at / 60_000) * 60_000;
+      const bucket = Math.floor(at / HISTORY_BUCKET_MS) * HISTORY_BUCKET_MS;
       const previousHistory = state.history[token];
       const history = previousHistory.length === 0 ? [price]
         : bucket > (state.historyBucket[token] ?? 0) ? [...previousHistory.slice(-(HISTORY_LENGTH - 1)), price]
@@ -82,16 +83,17 @@ export function flashReducer(state, action) {
       const valid = candles.filter(item => Number.isFinite(item?.time) && Number.isFinite(item?.price) && item.price > 0).slice(-HISTORY_LENGTH);
       if (valid.length < 2) return state;
       const last = valid.at(-1);
+      const lastBucket = Math.floor(last.time / HISTORY_BUCKET_MS) * HISTORY_BUCKET_MS;
       const history = valid.map(item => item.price);
-      const quoteBucket = state.quoteAt[token] ? Math.floor(state.quoteAt[token] / 60_000) * 60_000 : null;
-      if (quoteBucket === last.time) history[history.length - 1] = state.prices[token];
-      if (quoteBucket > last.time) history.push(state.prices[token]);
-      return { ...state, history: { ...state.history, [token]: history.slice(-HISTORY_LENGTH) }, historyBucket: { ...state.historyBucket, [token]: quoteBucket > last.time ? quoteBucket : last.time } };
+      const quoteBucket = state.quoteAt[token] ? Math.floor(state.quoteAt[token] / HISTORY_BUCKET_MS) * HISTORY_BUCKET_MS : null;
+      if (quoteBucket === lastBucket) history[history.length - 1] = state.prices[token];
+      if (quoteBucket > lastBucket) history.push(state.prices[token]);
+      return { ...state, history: { ...state.history, [token]: history.slice(-HISTORY_LENGTH) }, historyBucket: { ...state.historyBucket, [token]: quoteBucket > lastBucket ? quoteBucket : lastBucket } };
     }
     case 'select-token':
       return FLASH_TOKENS.some(token => token.id === action.token) ? { ...state, token: action.token } : state;
     case 'select-duration':
-      return [5, 15].includes(action.duration) ? { ...state, duration: action.duration } : state;
+      return [5, 15, 30, 60].includes(action.duration) ? { ...state, duration: action.duration } : state;
     case 'set-amount':
       return { ...state, amount: Number.isFinite(action.amount) ? Math.max(0, action.amount) : 0 };
     case 'set-stop':

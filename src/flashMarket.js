@@ -1,42 +1,41 @@
 import { FLASH_TOKENS } from './flashTrade.js';
 
-const BASE = 'https://data-api.binance.vision/api/v3';
-const PAIRS = Object.fromEntries(FLASH_TOKENS.map(token => [`${token.id}USDT`, token.id]));
+async function requestPaperMarket(url, fetchImpl) {
+  const response = await fetchImpl(url, { cache: 'no-store' });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload?.error || `CoinGecko data unavailable (${response.status})`);
+  return payload;
+}
 
 export function parseFlashQuotes(payload) {
-  if (!Array.isArray(payload)) throw new Error('Invalid market quote response');
-  const quotes = payload.flatMap(item => {
-    const token = PAIRS[item?.symbol];
+  if (!Array.isArray(payload?.quotes)) throw new Error('Invalid CoinGecko quote response');
+  const quotes = payload.quotes.flatMap(item => {
+    const token = item?.token;
     const price = Number(item?.price);
-    return token && Number.isFinite(price) && price > 0 ? [{ token, price }] : [];
+    const at = Number(item?.at);
+    return FLASH_TOKENS.some(coin => coin.id === token) && Number.isFinite(price) && price > 0 && Number.isFinite(at) && at > 0
+      ? [{ token, price, at }] : [];
   });
-  if (quotes.length !== FLASH_TOKENS.length) throw new Error('Some market quotes are unavailable');
+  if (quotes.length === 0) throw new Error('CoinGecko prices are unavailable');
   return quotes;
 }
 
 export function parseFlashCandles(payload) {
-  if (!Array.isArray(payload)) throw new Error('Invalid market history response');
-  const candles = payload.flatMap(row => {
-    const time = Number(row?.[0]);
-    const price = Number(row?.[4]);
+  if (!Array.isArray(payload?.candles)) throw new Error('Invalid CoinGecko history response');
+  const candles = payload.candles.flatMap(item => {
+    const time = Number(item?.time);
+    const price = Number(item?.price);
     return Number.isFinite(time) && Number.isFinite(price) && price > 0 ? [{ time, price }] : [];
   });
-  if (candles.length < 2) throw new Error('Market history is unavailable');
+  if (candles.length < 2) throw new Error('CoinGecko history is unavailable');
   return candles;
 }
 
 export async function fetchFlashQuotes(fetchImpl = fetch) {
-  const symbols = FLASH_TOKENS.map(token => `${token.id}USDT`);
-  const url = `${BASE}/ticker/price?symbols=${encodeURIComponent(JSON.stringify(symbols))}`;
-  const response = await fetchImpl(url, { cache: 'no-store' });
-  if (!response.ok) throw new Error(`Market quotes unavailable (${response.status})`);
-  return parseFlashQuotes(await response.json());
+  return parseFlashQuotes(await requestPaperMarket('/api/paper-market?type=quotes', fetchImpl));
 }
 
 export async function fetchFlashCandles(token, fetchImpl = fetch) {
-  if (!FLASH_TOKENS.some(item => item.id === token)) throw new Error('Unknown market');
-  const url = `${BASE}/klines?symbol=${token}USDT&interval=1m&limit=60`;
-  const response = await fetchImpl(url, { cache: 'no-store' });
-  if (!response.ok) throw new Error(`Market history unavailable (${response.status})`);
-  return parseFlashCandles(await response.json());
+  if (!FLASH_TOKENS.some(item => item.id === token)) throw new Error('Unknown paper market');
+  return parseFlashCandles(await requestPaperMarket(`/api/paper-market?type=history&token=${token}`, fetchImpl));
 }
