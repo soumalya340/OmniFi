@@ -1,10 +1,10 @@
 export const FLASH_TOKENS = [
   { id: 'SOL', symbol: '◎', name: 'Solana' },
-  { id: 'JUP', symbol: '♃', name: 'Jupiter' },
-  { id: 'BONK', symbol: '●', name: 'Bonk' },
-  { id: 'WIF', symbol: '♦', name: 'dogwifhat' },
-  { id: 'PYTH', symbol: '⊕', name: 'Pyth' },
-  { id: 'RAY', symbol: '⚡', name: 'Raydium' },
+  { id: 'SUI', symbol: '◈', name: 'Sui' },
+  { id: 'ETH', symbol: 'Ξ', name: 'Ethereum' },
+  { id: 'BTC', symbol: '₿', name: 'Bitcoin' },
+  { id: 'HYPE', symbol: '✦', name: 'Hyperliquid' },
+  { id: 'ZEC', symbol: 'ⓩ', name: 'Zcash' },
 ];
 
 const STARTING_BALANCE = 10_000;

@@ -52,7 +52,7 @@ test('History contains exchange candles and live quotes without generated prices
 });
 
 test('Market adapters validate Binance quotes and candle responses', async () => {
-  const symbols = ['SOL', 'JUP', 'BONK', 'WIF', 'PYTH', 'RAY'];
+  const symbols = ['SOL', 'SUI', 'ETH', 'BTC', 'HYPE', 'ZEC'];
   const payload = symbols.map((symbol, index) => ({ symbol: `${symbol}USDT`, price: String(index + 1) }));
   assert.equal(parseFlashQuotes(payload).length, 6);
   assert.throws(() => parseFlashQuotes(payload.slice(1)));

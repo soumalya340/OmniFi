@@ -1,48 +1,15 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { TradingViewEmbed } from './TradingViewChart.jsx';
 import { FLASH_TOKENS, createFlashState, flashPositionPnl, flashReducer, flashSettlementPnl, isFlashQuoteFresh } from './flashTrade.js';
 import { fetchFlashCandles, fetchFlashQuotes } from './flashMarket.js';
+import { tradingViewChartUrl, tradingViewSymbol } from './tradingView.js';
 import './flashTrade.css';
 
 const money = value => `${value < 0 ? '−' : ''}$${Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const price = value => Number.isFinite(value) ? `$${value < .00001 ? value.toFixed(8) : value < .001 ? value.toFixed(6) : value < 1 ? value.toFixed(4) : value.toFixed(2)}` : '—';
 const time = seconds => `${Math.floor(Math.max(0, seconds) / 60)}:${String(Math.max(0, seconds) % 60).padStart(2, '0')}`;
 const signedMoney = value => `${value >= 0 ? '+' : ''}${money(value)}`;
-
-function FlashChart({ data, position }) {
-  if (data.length < 2) return <div className="flash-chart-empty" role="status">Loading recent market prices…</div>;
-  const width = 650;
-  const height = 235;
-  const left = 55;
-  const right = 15;
-  const top = 24;
-  const bottom = 28;
-  const min = Math.min(...data) * .998;
-  const max = Math.max(...data) * 1.002;
-  const x = index => left + index / (data.length - 1) * (width - left - right);
-  const y = value => top + (max - value) / (max - min) * (height - top - bottom);
-  const path = data.map((value, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`).join(' ');
-  const latest = data.at(-1);
-  const rising = latest >= data.at(-2);
-
-  return <svg className="flash-chart" viewBox="0 0 650 235" preserveAspectRatio="none" role="img" aria-label="Binance Spot price chart">
-    {Array.from({ length: 4 }, (_, index) => {
-      const lineY = top + index * (height - top - bottom) / 3;
-      return <g key={index}>
-        <line x1={left} y1={lineY} x2={width - right} y2={lineY} className="flash-chart-grid" />
-        <text x={left - 5} y={lineY + 3} textAnchor="end" className="flash-chart-label">{price(max - index * (max - min) / 3)}</text>
-      </g>;
-    })}
-    {position && <g>
-      <line x1={left} y1={y(position.entryPrice)} x2={width - right} y2={y(position.entryPrice)} className={`flash-chart-entry ${position.direction}`} />
-      <text x={width - right - 4} y={y(position.entryPrice) - 5} textAnchor="end" className="flash-chart-label">entry {price(position.entryPrice)}</text>
-    </g>}
-    <path d={path} className={`flash-chart-path ${rising ? 'up' : 'down'}`} />
-    <circle cx={x(data.length - 1)} cy={y(latest)} r="3.5" className={rising ? 'flash-fill-up' : 'flash-fill-down'} />
-    <text x={left} y={height - 5} textAnchor="middle" className="flash-chart-label">recent 1m candles</text>
-    <text x={width - right} y={height - 5} textAnchor="end" className="flash-chart-label">now</text>
-  </svg>;
-}
 
 function getSignals(history) {
   if (history.length < 20) return [];
@@ -61,7 +28,7 @@ function getSignals(history) {
   ];
 }
 
-export default function FlashTrade() {
+export default function FlashTrade({ theme = 'dark' }) {
   const [state, dispatch] = useReducer(flashReducer, undefined, createFlashState);
   const [customAmount, setCustomAmount] = useState('');
   const [notice, setNotice] = useState('');
@@ -119,13 +86,14 @@ export default function FlashTrade() {
   }, [notice]);
 
   const token = FLASH_TOKENS.find(item => item.id === state.token);
+  const chartSymbol = tradingViewSymbol('binance', token.id, 'USDT');
+  const chartUrl = tradingViewChartUrl(chartSymbol);
   const currentPrice = state.prices[state.token];
   const history = state.history[state.token];
   const move = history.length > 1 ? (currentPrice / history[0] - 1) * 100 : 0;
   const signals = getSignals(history);
   const upSignals = signals.filter(signal => signal.up).length;
   const downSignals = signals.length - upSignals;
-  const currentPosition = state.positions.find(position => !position.settled && position.token === state.token);
   const quoteFresh = isFlashQuoteFresh(state, state.token, now) && !marketError;
   const validAmount = quoteFresh && state.amount >= .5 && state.amount <= state.balance;
   const openCount = state.positions.filter(position => !position.settled).length;
@@ -177,9 +145,9 @@ export default function FlashTrade() {
           <div className="flash-arena-head"><div><span className="flash-label">Paper balance</span><strong>{money(state.balance)}</strong></div><div className="flash-head-actions"><button type="button" className="flash-ghost-btn" onClick={changeMarket}>‹ CHANGE MARKET</button><span className="flash-demo-tag">PAPER · BINANCE SPOT PRICES</span></div></div>
           <div className="flash-arena-body">
             <div className="flash-market-strip"><div className="flash-market-identity"><span>{token.symbol}</span><div><strong>{token.id} / USDT</strong><small>{token.name}</small></div></div><div className="flash-market-meta"><div><small>DURATION</small><b>{state.duration} min</b></div><div><small>PRICE</small><b>{price(currentPrice)}</b></div></div></div>
-            <div className="flash-market-notice" role="status">{quoteFresh ? '● Live Binance Spot price' : `● Price unavailable or stale. Trading paused.${marketError ? ` ${marketError}` : ''}`}{historyError ? ` · Chart: ${historyError}` : ''}</div>
+            <div className="flash-market-notice" role="status">{quoteFresh ? '● Live Binance Spot price' : `● Price unavailable or stale. Trading paused.${marketError ? ` ${marketError}` : ''}`}{historyError ? ` · Signals: ${historyError}` : ''}</div>
             <div className="flash-arena-grid"><div>
-              <div className="flash-chart-card"><div className="flash-chart-top"><div><span className="flash-chart-kicker">{token.symbol} {token.name} / USDT</span><div className="flash-quote"><strong>{price(currentPrice)}</strong><span className={move >= 0 ? 'up' : 'down'}>{history.length > 1 ? `${move >= 0 ? '▲' : '▼'}${Math.abs(move).toFixed(2)}%` : '—'}</span></div></div><div className="flash-signal-summary"><span className="flash-label">MARKET SIGNALS</span><div className="flash-pips">{signals.map(signal => <span key={signal.name} className={signal.up ? 'up' : 'down'}>{signal.up ? '▲' : '▼'}</span>)}</div><small className={upSignals > downSignals ? 'up' : 'down'}>{signals.length ? upSignals > downSignals ? `${upSignals}/5 say UP` : downSignals > upSignals ? `${downSignals}/5 say DOWN` : 'signals mixed' : 'Loading history'}</small></div></div><FlashChart data={history} position={currentPosition} /></div>
+              <div className="flash-chart-card"><div className="flash-chart-top"><div><span className="flash-chart-kicker">{token.symbol} {token.name} / USDT</span><div className="flash-quote"><strong>{price(currentPrice)}</strong><span className={move >= 0 ? 'up' : 'down'}>{history.length > 1 ? `${move >= 0 ? '▲' : '▼'}${Math.abs(move).toFixed(2)}%` : '—'}</span></div></div><div className="flash-signal-summary"><span className="flash-label">MARKET SIGNALS</span><div className="flash-pips">{signals.map(signal => <span key={signal.name} className={signal.up ? 'up' : 'down'}>{signal.up ? '▲' : '▼'}</span>)}</div><small className={upSignals > downSignals ? 'up' : 'down'}>{signals.length ? upSignals > downSignals ? `${upSignals}/5 say UP` : downSignals > upSignals ? `${downSignals}/5 say DOWN` : 'signals mixed' : 'Loading history'}</small></div></div><TradingViewEmbed symbol={chartSymbol} theme={theme} interval="1" className="flash-tradingview-stage" /><div className="flash-chart-source"><span>TradingView chart may differ from the Binance quote used for paper calls.</span><a href={chartUrl} target="_blank" rel="noopener noreferrer">Open full chart ↗</a></div></div>
               <div className="flash-signal-grid">{signals.map(signal => <div className="flash-signal-card" key={signal.name}><small>{signal.name}</small><b className={signal.up ? 'up' : 'down'}>{signal.up ? '▲' : '▼'}</b><span>{signal.detail}</span></div>)}</div>
               {state.positions.length > 0 && <section className="flash-positions"><h2>Your positions · {openCount} open</h2><div className="flash-position-list">{state.positions.map(position => {
                 const outcome = position.settled ? position.result : flashPositionPnl(position, state.prices[position.token]);

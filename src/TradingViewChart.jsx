@@ -9,17 +9,9 @@ const EXCHANGES = [{ value: 'binance', label: 'Binance' }, { value: 'coinbase', 
 
 const EMBED_URL = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
 
-export default function TradingViewChart({ asset, source, theme, onSourceChange }) {
-  const [settledAsset, setSettledAsset] = useState(asset);
-  const symbol = tradingViewSymbol(source, settledAsset);
+export function TradingViewEmbed({ symbol, theme, interval = '60', className = '' }) {
   const [status, setStatus] = useState(symbol ? 'loading' : 'invalid');
   const containerRef = useRef(null);
-
-  // Waiting for the asset field to settle avoids reloading an iframe for every keystroke.
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSettledAsset(asset), 450);
-    return () => window.clearTimeout(timer);
-  }, [asset]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -56,7 +48,7 @@ export default function TradingViewChart({ asset, source, theme, onSourceChange 
     script.textContent = JSON.stringify({
       autosize: true,
       symbol,
-      interval: '60',
+      interval,
       timezone: 'Etc/UTC',
       theme,
       style: '1',
@@ -82,9 +74,31 @@ export default function TradingViewChart({ asset, source, theme, onSourceChange 
       observer.disconnect();
       container.replaceChildren();
     };
-  }, [symbol, theme]);
+  }, [symbol, theme, interval]);
 
   const chartUrl = symbol ? tradingViewChartUrl(symbol) : null;
+
+  return <div className={`chart-stage ${className}`.trim()}>
+    <div ref={containerRef} className="tradingview-widget-container" aria-hidden={status !== 'ready'} />
+    {status !== 'ready' && <div className={`chart-state chart-state-${status}`} role="status">
+      {status === 'invalid' ? <><strong>Choose a market to view its chart</strong><span>Select a listed spot market.</span></>
+        : status === 'unavailable' ? <><strong>TradingView could not load this chart</strong><span>The symbol may be unavailable, or the widget may be blocked by your browser.</span></>
+          : <><strong>Loading {symbol || 'market'} chart…</strong><span>TradingView will open here when the chart is ready.</span></>}
+      {status === 'unavailable' && chartUrl && <a href={chartUrl} target="_blank" rel="noopener noreferrer">Open in TradingView <ExternalLink size={16} strokeWidth={1.5} aria-hidden="true" /></a>}
+    </div>}
+  </div>;
+}
+
+export default function TradingViewChart({ asset, source, theme, onSourceChange }) {
+  const [settledAsset, setSettledAsset] = useState(asset);
+  const symbol = tradingViewSymbol(source, settledAsset);
+  const chartUrl = symbol ? tradingViewChartUrl(symbol) : null;
+
+  // Waiting for the asset field to settle avoids reloading an iframe for every keystroke.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettledAsset(asset), 450);
+    return () => window.clearTimeout(timer);
+  }, [asset]);
 
   return <section className="panel chart-panel" aria-labelledby="chart-title">
     <div className="chart-header">
@@ -104,15 +118,7 @@ export default function TradingViewChart({ asset, source, theme, onSourceChange 
       </div>
     </div>
 
-    <div className="chart-stage">
-      <div ref={containerRef} className="tradingview-widget-container" aria-hidden={status !== 'ready'} />
-      {status !== 'ready' && <div className={`chart-state chart-state-${status}`} role="status">
-        {status === 'invalid' ? <><strong>Enter an asset symbol to view its chart</strong><span>Use a listed USDC market, such as BTC or SOL.</span></>
-          : status === 'unavailable' ? <><strong>TradingView could not load this chart</strong><span>The symbol may be unavailable, or the widget may be blocked by your browser.</span></>
-            : <><strong>Loading {symbol || 'market'} chart…</strong><span>TradingView will open here when the chart is ready.</span></>}
-        {status === 'unavailable' && chartUrl && <a href={chartUrl} target="_blank" rel="noopener noreferrer">Open in TradingView <ExternalLink size={16} strokeWidth={1.5} aria-hidden="true" /></a>}
-      </div>}
-    </div>
+    <TradingViewEmbed symbol={symbol} theme={theme} />
     <div className="chart-footer"><span>Chart data is provided by TradingView and may differ from the live spot quote shown here.</span><a href={chartUrl || 'https://www.tradingview.com/'} target="_blank" rel="noopener noreferrer">{symbol || 'Market'} chart by TradingView</a></div>
   </section>;
 }

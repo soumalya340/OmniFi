@@ -238,7 +238,7 @@ function App() {
     </nav>
 
     <main className="main-content">
-      {view === 'paper' ? <FlashTrade /> : <>
+      {view === 'paper' ? <FlashTrade theme={theme} /> : <>
       <section className="hero" id="risk-calc"><div><h1>Plan your perp position</h1><p>Set your trade, move the price, and see how your margin changes</p></div></section>
 
       <TradingViewChart asset={inputs.symbol} source={inputs.priceSource} theme={theme} onSourceChange={value => update('priceSource', value)} />

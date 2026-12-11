@@ -101,17 +101,12 @@
 .flash-pips { display: flex; justify-content: flex-end; gap: 4px; }
 .flash-pips span { display: inline-grid; place-items: center; width: 20px; height: 20px; background: var(--flash-card); font: 10px 'JetBrains Mono', var(--mono), monospace; }
 .flash-signal-summary small { display: block; margin-top: 6px; font: 10px 'JetBrains Mono', var(--mono), monospace; }
-.flash-chart { display: block; width: 100%; height: 235px; margin-top: 8px; }
-.flash-chart-empty { display: grid; place-items: center; height: 235px; color: var(--flash-muted); font: 11px 'JetBrains Mono', var(--mono), monospace; }
+.flash-tradingview-stage { height: 390px; margin-top: 16px; border-color: var(--flash-line); border-radius: 10px; }
+.flash-tradingview-stage .chart-state { background: var(--flash-surface); color: var(--flash-muted); }
+.flash-chart-source { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; color: var(--flash-muted); font: 10px/1.5 'JetBrains Mono', var(--mono), monospace; }
+.flash-chart-source a { color: var(--flash-ink); text-decoration: none; }
+.flash-chart-source a:hover { text-decoration: underline; }
 .flash-market-notice { margin: 10px 2px 0; color: var(--flash-muted); font: 11px/1.5 'JetBrains Mono', var(--mono), monospace; }
-.flash-chart-grid { stroke: var(--flash-line); }
-.flash-chart-label { fill: var(--flash-muted); font: 9px 'JetBrains Mono', var(--mono), monospace; }
-.flash-chart-path { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
-.flash-chart-path.up, .flash-chart-entry.up { stroke: var(--flash-green); }
-.flash-chart-path.down, .flash-chart-entry.down { stroke: var(--flash-red); }
-.flash-chart-entry { stroke-dasharray: 4 4; opacity: .6; }
-.flash-fill-up { fill: var(--flash-green); }
-.flash-fill-down { fill: var(--flash-red); }
 .flash-signal-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 .flash-signal-card { height: 84px; padding: 11px 4px; text-align: center; }
 .flash-signal-card small { display: block; color: var(--flash-muted); font: 9px 'JetBrains Mono', var(--mono), monospace; }
@@ -181,6 +176,7 @@
   .flash-demo-tag { display: none; }
   .flash-arena-body { padding: 16px 15px 64px; }
   .flash-arena-grid { grid-template-columns: 1fr; }
+  .flash-tradingview-stage { height: 350px; }
   .flash-bet-panel { order: -1; }
   .flash-market-meta { gap: 12px; }
   .flash-signal-grid { gap: 4px; }
