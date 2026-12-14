@@ -39,6 +39,14 @@ export async function paperMarketResponse(requestUrl, env = process.env, fetchIm
       const quotes = await getPaperQuotes(env, fetchImpl);
       return Response.json({ quotes }, { headers: { 'Cache-Control': 'public, s-maxage=25, stale-while-revalidate=25' } });
     }
+    if (url.searchParams.get('type') === 'strategy') {
+      const token = url.searchParams.get('token');
+      if (!Object.hasOwn(COINS, token)) throw new RangeError('Unknown paper market');
+      const rows = await coingecko(`/coins/${COINS[token]}/ohlc`, { vs_currency: 'usd', days: 30 }, env, fetchImpl);
+      if (!Array.isArray(rows)) throw new Error('CoinGecko candles are unavailable');
+      const candles = rows.map(([time, , high, low, close]) => ({ time, high, low, close }));
+      return Response.json({ candles }, { headers: { 'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=60' } });
+    }
     if (url.searchParams.get('type') === 'history') {
       const token = url.searchParams.get('token');
       const candles = await getPaperHistory(token, env, fetchImpl);

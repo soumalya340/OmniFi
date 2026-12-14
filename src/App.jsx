@@ -6,12 +6,13 @@ import { useLivePrice } from './useLivePrice.js';
 import TradingViewChart from './TradingViewChart.jsx';
 import PerpMarkets from './PerpMarkets.jsx';
 import MoveNote from './MoveNote.jsx';
+import Strategies from './Strategies.jsx';
 import FlashTrade from './FlashTrade.jsx';
 import WalletButton from './WalletButton.jsx';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Field as UiField, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -162,25 +163,29 @@ function PriceLadder({ trade, scenarioPrice, scenarioTone }) {
   </div>;
 }
 
+const views = { 'risk-calc': 'Risk Calc', 'paper-trade': 'Paper Trade', strategies: 'Strategies' };
+
 function App() {
   const [inputs, setInputs] = useState(readInitial);
-  const [view, setView] = useState(() => location.hash === '#paper-trade' ? 'paper' : 'risk');
+  const [hash, setHash] = useState(() => location.hash);
+  const [route, ...path] = hash.slice(1).split('/');
+  const view = Object.hasOwn(views, route) ? route : 'risk-calc';
   const [menuOpen, setMenuOpen] = useState(false);
   const [theme] = useState(() => { try { return localStorage.getItem('omnifi-theme') || 'dark'; } catch { return 'dark'; } });
   const [copied, setCopied] = useState(false);
   const [scenario, setScenario] = useState(() => new URLSearchParams(location.search).get('scenario'));
   const [activeTab, setActiveTab] = useState('overview');
   const needsLivePrice = inputs.entryMode === 'live' || inputs.priceMode === 'live';
-  const livePrice = useLivePrice(view === 'risk' && needsLivePrice, inputs.priceSource, inputs.symbol);
+  const livePrice = useLivePrice(view === 'risk-calc' && needsLivePrice, inputs.priceSource, inputs.symbol);
   const effectiveInputs = useMemo(() => withBasicScenario(resolveTradePrices(inputs, livePrice.priceText)), [inputs, livePrice.priceText]);
   const { trade, errors } = useMemo(() => calculateTrade(effectiveInputs), [effectiveInputs]);
   const comparisons = useMemo(() => trade ? compareLeverages(effectiveInputs) : [], [effectiveInputs, trade]);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('omnifi-theme', theme); } catch {} }, [theme]);
-  useEffect(() => { document.title = `${view === 'paper' ? 'Paper Trade' : 'Risk Calc'} | OmniFi`; }, [view]);
+  useEffect(() => { document.title = `${views[view]} | OmniFi`; }, [view]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(inputs)); } catch {} }, [inputs]);
   useEffect(() => {
-    const syncView = () => { setView(location.hash === '#paper-trade' ? 'paper' : 'risk'); setMenuOpen(false); };
+    const syncView = () => { setHash(location.hash); setMenuOpen(false); };
     window.addEventListener('hashchange', syncView);
     window.addEventListener('popstate', syncView);
     return () => { window.removeEventListener('hashchange', syncView); window.removeEventListener('popstate', syncView); };
@@ -231,19 +236,23 @@ function App() {
             <line className="ofi-bar bot" x1="3" y1="15" x2="17" y2="15" />
           </svg>
         </button>
-        <div className="brand"><span className="brand-mark"><Activity size={18} strokeWidth={1.75} aria-hidden="true" /></span><span>OmniFi<span className="brand-slash"> / </span><span className="brand-sub">{view === 'paper' ? 'Paper Trade' : 'Risk Calc'}</span></span></div>
+        <div className="brand"><span className="brand-mark"><Activity size={18} strokeWidth={1.75} aria-hidden="true" /></span><span>OmniFi<span className="brand-slash"> / </span><span className="brand-sub">{views[view]}</span></span></div>
       </div>
       <WalletButton />
     </div></header>
     <div className="ofi-scrim" id="ofi-scrim" hidden={!menuOpen} aria-hidden="true" onClick={() => setMenuOpen(false)} />
     <nav className={`ofi-menu${menuOpen ? ' open' : ''}`} id="ofi-menu" aria-label="Main menu" aria-hidden={!menuOpen} inert={!menuOpen}>
-      <a href="#risk-calc" aria-current={view === 'risk' ? 'page' : undefined} onClick={() => { setView('risk'); setMenuOpen(false); window.scrollTo(0, 0); }}>Risk Calc</a>
-      <a href="#paper-trade" aria-current={view === 'paper' ? 'page' : undefined} onClick={() => { setView('paper'); setMenuOpen(false); window.scrollTo(0, 0); }}>Paper Trade</a>
+      {Object.entries(views).map(([key, name]) =>
+        <a key={key} href={`#${key}`} aria-current={view === key ? 'page' : undefined}
+          onClick={() => { setMenuOpen(false); window.scrollTo(0, 0); }}>{name}</a>)}
     </nav>
 
     <main className="main-content">
-      {view === 'paper' ? <FlashTrade theme={theme} /> : <>
-      <section className="hero" id="risk-calc"><div><h1>Plan your perp position</h1><p>Set your trade, move the price, and see how your margin changes</p></div></section>
+      {view === 'strategies' ? <Strategies path={path} /> :
+        view === 'paper-trade' ? <FlashTrade theme={theme} /> : <>
+      <section className="hero flex flex-wrap items-center justify-between gap-4" id="risk-calc"><div><h1>Plan your perp position</h1><p>Set your trade, move the price, and see how your margin changes</p></div>
+        <a className={buttonVariants({ variant: 'outline', size: 'lg' })} href="#strategies">Paper trade a strategy <ArrowUpRight data-icon="inline-end" /></a>
+      </section>
 
       <TradingViewChart asset={inputs.symbol} source={inputs.priceSource} theme={theme} onSourceChange={value => update('priceSource', value)} />
 
@@ -376,7 +385,7 @@ function App() {
         <div className="lower-grid"><section className="panel inverse-panel"><h2>Target a liquidation price</h2><p>Find the leverage that produces an estimated liquidation level at your chosen price.</p><div className="inverse-body"><Field label="Desired liquidation price" name="desiredLiquidation" value={inputs.desiredLiquidation} onChange={update} suffix="USDC" error={errors.desiredLiquidation} min="0" /><div className="inverse-answer"><span>Estimated leverage</span><strong>{trade.requiredLeverage ? `${Math.floor(trade.requiredLeverage)}×` : '—'}</strong><small>{trade.requiredLeverage ? `Rounded down, ${money(trade.margin)} margin` : 'Choose a price on the liquidation side of entry within 1–250×.'}</small></div></div></section><section className="panel notes-panel"><h2>How it works</h2><div className="formula-list"><div><p><b>Position</b> = margin × leverage. Quantity = position ÷ entry price.</p></div><div><p><b>P&L</b> = direction × (scenario price − entry price) × quantity. Trading costs are excluded.</p></div><div><p><b>Liquidation</b> assumes isolated margin and 0.5% maintenance. Exchange rules can differ.</p></div></div><div className="source-links"><a href="https://www.binance.com/en/support/faq/detail/3a55a23768cb416fb404f06ffedde4b2" target="_blank" rel="noreferrer">P&L reference <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" /></a><a href="https://www.bybit.com/en/help-center/article/UTA-Trading-Rules-Liquidation-Process" target="_blank" rel="noreferrer">Liquidation reference <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" /></a></div></section></div>
       </>}
       </>}
-      <footer className="footer"><span>OmniFi / {view === 'paper' ? 'Paper Trade' : 'Risk Calc'}</span><span>Planning tool, estimates only, no orders placed</span></footer>
+      <footer className="footer"><span>OmniFi / {views[view]}</span><span>Planning tool, estimates only, no orders placed</span></footer>
     </main>
   </div>;
 }

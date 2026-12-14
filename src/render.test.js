@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { WalletContext } from '@solana/wallet-adapter-react';
 import { renderToString } from 'react-dom/server';
 import { createServer } from 'vite';
 import { createServer as createHttpServer } from 'node:http';
 
-test('the calculator renders its default trade through Vite', async () => {
+test('OmniFi renders the calculator, strategy flow and paper trading routes through Vite', async () => {
   const originalStorage = globalThis.localStorage;
   const originalLocation = globalThis.location;
   let saved = { priceMode: 'manual' };
@@ -21,7 +22,9 @@ test('the calculator renders its default trade through Vite', async () => {
   });
   try {
     const { default: App } = await server.ssrLoadModule('/src/App.jsx');
-    const html = renderToString(React.createElement(App));
+    const renderApp = () => renderToString(React.createElement(WalletContext.Provider,
+      { value: { wallets: [], wallet: null, publicKey: null, connected: false } }, React.createElement(App)));
+    const html = renderApp();
     assert.match(html, /Position outlook/);
     assert.match(html, /P&amp;L at scenario price/);
     assert.match(html, /Leverage comparison/);
@@ -35,8 +38,25 @@ test('the calculator renders its default trade through Vite', async () => {
     assert.match(html, /Coming later/);
     assert.match(html, /Increase leverage/);
     assert.doesNotMatch(html, /Leverage presets/);
+    assert.match(html, /href="#strategies"/);
+    globalThis.location.hash = '#strategies';
+    const tokens = renderApp();
+    assert.match(tokens, /Pick a token/);
+    assert.equal(tokens.match(/href="#strategies\/[A-Z]+\/perps"/g).length, 6);
+    assert.match(tokens, /funding 1h/);
+    assert.doesNotMatch(tokens, /Spot|txns 24h|\/spot"/);
+    globalThis.location.hash = '#strategies/SOL/spot';
+    assert.match(renderApp(), /Pick a token/);
+    globalThis.location.hash = '#strategies/SOL/perps/bollinger/15m';
+    const result = renderApp().replaceAll('<!-- -->', '');
+    assert.match(result, /paper trade/);
+    assert.match(result, /href="#strategies"/);
+    assert.match(result, /aria-checked="true"[^>]*>.*?Bollinger 20/);
+    for (const label of ['5 min', '15 min', '30 min', '1 hour', '24 hours']) assert.match(result, new RegExp(label));
+    assert.match(result, /Loading 15 min SOL candles/);
+    assert.match(result, /aria-label="Leverage"/);
     globalThis.location.hash = '#paper-trade';
-    const paperHtml = renderToString(React.createElement(App));
+    const paperHtml = renderApp();
     assert.match(paperHtml, /Open menu/);
     assert.match(paperHtml, /Solo: call the next 5 minutes to 1 hour/);
     assert.match(paperHtml, /id="flash-basket-tab"[^>]*disabled=""[^>]*>Basket/);
@@ -47,7 +67,7 @@ test('the calculator renders its default trade through Vite', async () => {
     assert.doesNotMatch(paperHtml, /Position outlook/);
     globalThis.location.hash = '';
     saved = { entryMode: 'live', priceMode: 'live' };
-    const waitingHtml = renderToString(React.createElement(App));
+    const waitingHtml = renderApp();
     assert.match(waitingHtml, /Live market source/);
     assert.match(waitingHtml, /Waiting for a market quote/);
   } finally {

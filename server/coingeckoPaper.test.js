@@ -31,3 +31,16 @@ test('Paper history proxy uses keyless CoinGecko and rejects unknown markets', a
   const invalid = await paperMarketResponse('/api/paper-market?type=history&token=UNKNOWN', {}, fetchImpl);
   assert.equal(invalid.status, 400);
 });
+
+test('strategy history uses the asset allowlist and preserves candle highs and lows', async () => {
+  const fetchImpl = async url => {
+    assert.equal(url.pathname, '/api/v3/coins/bitcoin/ohlc');
+    assert.equal(url.searchParams.get('days'), '30');
+    assert.equal(url.searchParams.get('vs_currency'), 'usd');
+    return Response.json([[1700000000000, 9, 13, 8, 10]]);
+  };
+  const endpoint = '/api/paper-market?type=strategy&token=';
+  const response = await paperMarketResponse(endpoint + 'BTC', {}, fetchImpl);
+  assert.deepEqual(await response.json(), { candles: [{ time: 1700000000000, high: 13, low: 8, close: 10 }] });
+  assert.equal((await paperMarketResponse(endpoint + 'unknown', {}, fetchImpl)).status, 400);
+});

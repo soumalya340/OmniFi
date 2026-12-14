@@ -1,8 +1,8 @@
 # OmniFi
 
-OmniFi is a React and Vite app for exploring leveraged crypto positions. Use **Risk Calc** to test a linear, USDC-margined perpetual position or **Paper Trade** to practice timed market calls with virtual funds. Both work without a wallet. OmniFi places no real orders and moves no funds.
+OmniFi is a React and Vite app for exploring leveraged crypto positions. Use **Risk Calc** to test a linear, USDC-margined perpetual position or **Paper Trade** to practice timed market calls with virtual funds. Use **Strategies** to paper trade a rule on Perps. All three work without a wallet. OmniFi places no real orders and moves no funds.
 
-Open the menu in the upper left to switch views. Risk Calc opens by default. The URL fragments `#risk-calc` and `#paper-trade` open each view directly.
+Open the menu in the upper left to switch views. Risk Calc opens by default. The URL fragments `#risk-calc`, `#strategies` and `#paper-trade` open each view directly.
 
 | Feature | Risk Calc | Paper Trade · Solo |
 | --- | --- | --- |
@@ -67,9 +67,20 @@ The panel requests [CoinGecko derivatives tickers](https://docs.coingecko.com/re
 
 OmniFi saves trade inputs in browser local storage. **Copy trade link** includes the setup and any explicitly selected scenario price in the URL. Anyone with the link can read those values. Live fields fetch new quotes when the link opens. Use manual prices to share a reproducible example.
 
+## Strategies
+
+Open **Strategies** from the menu or Risk Calc's **Paper trade a strategy** button.
+
+1. **Pick a token.** The perps table shows each Hyperliquid market's mark price, 24-hour change, hourly funding, open interest, volume and maximum leverage, refreshed every 30 seconds. Search by name or symbol and click a column header to sort.
+2. **Paper trade.** Pick SMA 15/50, SMA 50/100, EMA 50/100, Bollinger 20 or CRT, a candle timeframe (**5 min**, **15 min**, **30 min**, **1 hour** or **24 hours**) and 2×, 3×, 5× or 10× leverage.
+
+Each run replays the last 500 closed Binance USDT candles at the chosen timeframe with $10,000 in virtual funds. The first 100 candles warm up the indicators. The page shows the ending paper balance, whether the rule is long or flat as of the latest closed candle, the return against buying and holding, max drawdown and every paper trade. Each entry reinvests the full balance at a candle close, and any open trade settles at the final close. Fees, slippage and funding are excluded. Binance spot candles stand in for perp prices: if a later candle low reaches Risk Calc's estimated liquidation price, the run ends with a full loss of margin. These runs are separate from the Paper Trade balance.
+
+URLs follow the flow: `#strategies/SOL/perps/bollinger/15m` opens a specific setup.
+
 ## Paper Trade
 
-**Solo** starts with **$10,000 in virtual funds**. **Change market** keeps the balance and positions active while you select another asset or duration. Switching to Risk Calc or reloading the page clears the session, including open calls and settled results. **Basket** is marked *Coming soon* and is disabled.
+**Solo** starts with **$10,000 in virtual funds**. **Change market** keeps the balance and positions active while you select another asset or duration. Switching views or reloading the page clears the session, including open calls and settled results. **Basket** is marked *Coming soon* and is disabled.
 
 ### Open a call
 
