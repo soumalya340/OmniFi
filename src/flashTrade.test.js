@@ -38,6 +38,47 @@ test('Expiry waits for a live quote and stop loss uses the quoted price', () => 
   assert.equal(stopped.balance, 9_992.5);
 });
 
+test('Leverage scales exposure, take profit closes at its target, and profit fee is applied', () => {
+  let state = quote(flashReducer(createFlashState(), { type: 'enter' }), 100);
+  state = flashReducer(state, { type: 'set-leverage', leverage: 10 });
+  state = flashReducer(state, { type: 'set-take-profit', takeProfit: 30 });
+  state = flashReducer(state, { type: 'open', direction: 'up', now: start });
+  assert.equal(state.positions[0].leverage, 10);
+  assert.equal(flashPositionPnl(state.positions[0], 101), 5);
+  state = quote(state, 105, start + 5_000);
+  assert.equal(state.positions[0].reason, 'take-profit');
+  assert.equal(state.positions[0].result, 13.5);
+  assert.equal(state.balance, 10_013.5);
+});
+
+test('Paper leverage accepts each whole number from 1x through 30x only', () => {
+  let state = createFlashState();
+  for (let leverage = 1; leverage <= 30; leverage++) {
+    state = flashReducer(state, { type: 'set-leverage', leverage });
+    assert.equal(state.leverage, leverage);
+  }
+  for (const leverage of [0, 1.5, 29.5, 31, NaN]) {
+    assert.equal(flashReducer(state, { type: 'set-leverage', leverage }).leverage, 30);
+  }
+  const invalid = { ...quote(flashReducer(state, { type: 'enter' }), 100), leverage: 2.5 };
+  assert.equal(flashReducer(invalid, { type: 'open', direction: 'up', now: start }).positions.length, 0);
+});
+
+test('Leverage applies to down calls and margin is limited to $10,000', () => {
+  let state = quote(flashReducer(createFlashState(), { type: 'enter' }), 100);
+  state = flashReducer(state, { type: 'set-leverage', leverage: 5 });
+  state = flashReducer(state, { type: 'open', direction: 'down', now: start });
+  assert.equal(flashPositionPnl(state.positions[0], 99), 2.5);
+  state = quote(state, 104, start + 5_000);
+  assert.equal(state.positions[0].reason, 'stop');
+  assert.equal(state.positions[0].result, -7.5);
+  state = { ...state, balance: 20_000 };
+  state = flashReducer(state, { type: 'set-amount', amount: 10_001 });
+  assert.equal(flashReducer(state, { type: 'open', direction: 'up', now: start + 5_000 }).positions.length, 1);
+  state = flashReducer(state, { type: 'set-amount', amount: 10_000 });
+  assert.equal(flashReducer(state, { type: 'open', direction: 'up', now: start + 5_000 }).positions.length, 2);
+});
+
 test('History contains CoinGecko price points and live quotes without generated prices', () => {
   let state = createFlashState();
   assert.equal(state.prices.SOL, null);

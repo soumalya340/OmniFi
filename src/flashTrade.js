@@ -8,6 +8,12 @@ export const FLASH_TOKENS = [
 ];
 
 const STARTING_BALANCE = 10_000;
+export const MAX_PAPER_AMOUNT = 10_000;
+export const FLASH_LEVERAGE_MIN = 1;
+export const FLASH_LEVERAGE_MAX = 30;
+
+const isValidFlashLeverage = leverage => Number.isInteger(leverage)
+  && leverage >= FLASH_LEVERAGE_MIN && leverage <= FLASH_LEVERAGE_MAX;
 export const FLASH_QUOTE_MAX_AGE_MS = 120_000;
 const HISTORY_LENGTH = 60;
 const HISTORY_BUCKET_MS = 5 * 60_000;
@@ -23,7 +29,9 @@ export function createFlashState() {
     token: 'SOL',
     duration: 5,
     amount: 50,
+    leverage: 1,
     stop: 15,
+    takeProfit: 30,
     balance: STARTING_BALANCE,
     positions: [],
     nextId: 1,
@@ -36,9 +44,13 @@ export function createFlashState() {
 }
 
 export function flashPositionPnl(position, currentPrice) {
+  if (!Number.isFinite(currentPrice) || currentPrice <= 0) return 0;
   const direction = position.direction === 'up' ? 1 : -1;
-  const gross = (currentPrice - position.entryPrice) / position.entryPrice * position.amount * direction;
-  return Math.max(gross, -position.amount * position.stop / 100);
+  const leverage = position.leverage || 1;
+  const gross = (currentPrice - position.entryPrice) / position.entryPrice * position.amount * leverage * direction;
+  const stopLoss = -position.amount * position.stop / 100;
+  const takeProfit = Number.isFinite(position.takeProfit) ? position.amount * position.takeProfit / 100 : Infinity;
+  return Math.min(Math.max(gross, stopLoss), takeProfit);
 }
 
 export function flashSettlementPnl(position, currentPrice) {
@@ -72,8 +84,10 @@ export function flashReducer(state, action) {
         history: { ...state.history, [token]: history }, historyBucket: { ...state.historyBucket, [token]: bucket } };
       for (const position of next.positions) {
         if (position.settled || position.token !== token) continue;
-        const stopReached = flashPositionPnl(position, price) <= -position.amount * position.stop / 100;
-        if (stopReached || position.seconds <= 0) next = settle(next, position.id, stopReached ? 'stop' : 'time');
+        const pnl = flashPositionPnl(position, price);
+        const stopReached = pnl <= -position.amount * position.stop / 100;
+        const targetReached = Number.isFinite(position.takeProfit) && pnl >= position.amount * position.takeProfit / 100;
+        if (stopReached || targetReached || position.seconds <= 0) next = settle(next, position.id, stopReached ? 'stop' : targetReached ? 'take-profit' : 'time');
       }
       return next;
     }
@@ -96,20 +110,26 @@ export function flashReducer(state, action) {
       return [5, 15, 30, 60].includes(action.duration) ? { ...state, duration: action.duration } : state;
     case 'set-amount':
       return { ...state, amount: Number.isFinite(action.amount) ? Math.max(0, action.amount) : 0 };
+    case 'set-leverage':
+      return isValidFlashLeverage(action.leverage) ? { ...state, leverage: action.leverage } : state;
     case 'set-stop':
       return { ...state, stop: Math.max(5, Math.min(50, Number(action.stop) || 5)) };
+    case 'set-take-profit':
+      return { ...state, takeProfit: Math.max(5, Math.min(100, Number(action.takeProfit) || 5)) };
     case 'enter':
       return { ...state, phase: 'arena' };
     case 'leave':
       return { ...state, phase: 'lobby' };
     case 'open': {
-      if (state.phase !== 'arena' || state.amount < .5 || state.amount > state.balance || !['up', 'down'].includes(action.direction) || !isFlashQuoteFresh(state, state.token, action.now)) return state;
+      if (state.phase !== 'arena' || state.amount < .5 || state.amount > Math.min(state.balance, MAX_PAPER_AMOUNT) || !isValidFlashLeverage(state.leverage) || !['up', 'down'].includes(action.direction) || !isFlashQuoteFresh(state, state.token, action.now)) return state;
       const position = {
         id: state.nextId,
         token: state.token,
         direction: action.direction,
         amount: state.amount,
+        leverage: state.leverage,
         stop: state.stop,
+        takeProfit: state.takeProfit,
         duration: state.duration,
         seconds: state.duration * 60,
         entryPrice: state.prices[state.token],

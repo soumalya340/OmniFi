@@ -5,6 +5,7 @@ import { PRICE_SOURCES, normalizeAsset, resolveTradePrices } from './priceFeed.j
 import { useLivePrice } from './useLivePrice.js';
 import TradingViewChart from './TradingViewChart.jsx';
 import FlashTrade from './FlashTrade.jsx';
+import WalletButton from './WalletButton.jsx';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -230,6 +231,7 @@ function App() {
         </button>
         <div className="brand"><span className="brand-mark"><Activity size={18} strokeWidth={1.75} aria-hidden="true" /></span><span>OmniFi<span className="brand-slash"> / </span><span className="brand-sub">{view === 'paper' ? 'Paper Trade' : 'Risk Calc'}</span></span></div>
       </div>
+      <WalletButton />
     </div></header>
     <div className="ofi-scrim" id="ofi-scrim" hidden={!menuOpen} aria-hidden="true" onClick={() => setMenuOpen(false)} />
     <nav className={`ofi-menu${menuOpen ? ' open' : ''}`} id="ofi-menu" aria-label="Main menu" aria-hidden={!menuOpen} inert={!menuOpen}>
