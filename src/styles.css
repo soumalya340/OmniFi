@@ -439,3 +439,26 @@ td.liq-cell::before { height: 12px; vertical-align: -1px; }
 @media (max-width: 640px) {
   .perp-markets { margin-top: 12px; padding: 16px; }
 }
+
+.move-note { margin-top: 16px; padding: 24px; }
+.move-note p { max-width: 850px; color: var(--fg-2); line-height: 1.6; margin: 12px 0; }
+.move-note small { color: var(--fg-3); }
+.move-note-sources { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 12px 0; color: var(--fg-3); font-size: 13px; }
+.move-note-sources a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) { .move-note { padding: 16px; } }
+
+.move-note-news { margin: 18px 0; }
+.move-note-news h3 { font-size: 14px; font-weight: 600; }
+.move-note-news ul { display: grid; gap: 10px; margin: 8px 0; padding: 0; list-style: none; }
+.move-note-news li a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.move-note-news li small { display: block; margin-top: 2px; }
+
+.market-view { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+.market-view > div { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.market-view span, .market-view strong { display: block; }
+.market-view span { color: var(--fg-3); font-size: 12px; }
+.market-view strong { margin-top: 4px; font-size: 16px; }
+.market-view-bullish strong { color: var(--positive); }
+.market-view-bearish strong { color: var(--negative); }
+.market-view small { grid-column: 1 / -1; line-height: 1.5; }
+@media (max-width: 640px) { .market-view { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

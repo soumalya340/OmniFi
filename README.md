@@ -45,6 +45,14 @@ For example, a long with 100 USDC margin at 5× controls 500 USDC. At an entry p
 
 Liquidation assumes isolated margin and 0.5% maintenance. Exchange risk tiers, mark prices and partial liquidation rules can change the actual threshold. **Advanced controls** are disabled. Take profit, stop loss, fees, funding and slippage have no effect on Risk Calc results.
 
+### Market view and move context
+
+The selected token shows a simple **Bullish**, **Bearish** or **Sideways** market view based on CoinGecko's 1-hour and 24-hour price changes. Bullish requires at least +0.25% over one hour and +1% over 24 hours. Bearish requires at most −0.25% and −1%, respectively. Sideways covers smaller or mixed moves. The panel also shows the 7-day change. If the market timestamp is missing or more than ten minutes old, the view says **Unavailable** and marks the data stale. This is a momentum summary, not a forecast.
+
+### Why did it move?
+
+Risk Calc checks the selected asset's CoinGecko 24-hour price change. Moves of 5% or more produce a short, sourced note using recent CoinGecko news, any recent Coin Insight, matching category move, top gainers or losers placement, and matching pools in CoinGecko's current new-pool sample. Recent coin-specific news headlines link directly to the publisher and appear even below the 5% threshold. The note refreshes every five minutes while the view is open. Missing paid-plan data is omitted, and the note describes observed context rather than asserting a proven cause. Notes are shown in OmniFi and are not sent to external channels.
+
 ### Compare perpetual markets
 
 **Perp funding & basis** follows the asset and direction in Trade setup. Only decentralized and hybrid venues on the server’s [reviewed list](server/perps.js) appear. The list uses exact exchange IDs from [CoinGecko’s perpetual DEX directory](https://www.coingecko.com/en/exchanges/derivatives/decentralized). Unknown venues stay hidden until reviewed. This filter applies to the comparison only.
@@ -131,10 +139,11 @@ npm run preview
 
 The tests cover calculator math, live feeds, chart symbols, rendering, paper positions, settlement and market data handling. The production build writes the frontend to `dist/`.
 
-**Perp comparisons and Paper Trade need the API routes.** Vite preview and static hosting of `dist/` alone do not include the development middleware. On Vercel, deploy the repository with [api/perps.js](api/perps.js) and [api/paper-market.js](api/paper-market.js) and set any CoinGecko key in the project environment. Other hosts need to serve the same requests using the [perps handler](server/perps.js) and [paper market handler](server/coingeckoPaper.js).
+**Move notes, perp comparisons and Paper Trade need the API routes.** Vite preview and static hosting of `dist/` alone do not include the development middleware. On Vercel, deploy the repository with [api/move-note.js](api/move-note.js), [api/perps.js](api/perps.js) and [api/paper-market.js](api/paper-market.js) and set any CoinGecko key in the project environment. Other hosts need to serve the same requests using the [move note handler](server/moveNotes.js), [perps handler](server/perps.js) and [paper market handler](server/coingeckoPaper.js).
 
 | Request | Response |
 | --- | --- |
+| `GET /api/move-note?asset=SOL` | Sourced price-move note and available context |
 | `GET /api/perps?asset=SOL` | Perpetual funding, basis, open interest, volume and last trade times |
 | `GET /api/paper-market?type=quotes` | USD quotes and timestamps for supported tokens |
 | `GET /api/paper-market?type=history&token=SOL` | Historical price points for the requested token |

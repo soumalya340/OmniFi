@@ -7,3 +7,4 @@ dist/
 design
 .env*
 !.env.example
+deps

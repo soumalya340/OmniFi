@@ -5,6 +5,7 @@ import { PRICE_SOURCES, normalizeAsset, resolveTradePrices } from './priceFeed.j
 import { useLivePrice } from './useLivePrice.js';
 import TradingViewChart from './TradingViewChart.jsx';
 import PerpMarkets from './PerpMarkets.jsx';
+import MoveNote from './MoveNote.jsx';
 import FlashTrade from './FlashTrade.jsx';
 import WalletButton from './WalletButton.jsx';
 import { cn } from '@/lib/utils';
@@ -336,6 +337,7 @@ function App() {
         </section>
       </div>
 
+      <MoveNote key={inputs.symbol} asset={inputs.symbol} />
       <PerpMarkets key={inputs.symbol} asset={inputs.symbol} side={inputs.side} />
 
       {trade && <>
