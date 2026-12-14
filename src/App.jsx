@@ -7,7 +7,7 @@ import TradingViewChart from './TradingViewChart.jsx';
 import PerpMarkets from './PerpMarkets.jsx';
 import MoveNote from './MoveNote.jsx';
 import Strategies from './Strategies.jsx';
-import FlashTrade from './FlashTrade.jsx';
+import Lp from './Lp.jsx';
 import WalletButton from './WalletButton.jsx';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -163,7 +163,7 @@ function PriceLadder({ trade, scenarioPrice, scenarioTone }) {
   </div>;
 }
 
-const views = { 'risk-calc': 'Risk Calc', 'paper-trade': 'Paper Trade', strategies: 'Strategies' };
+const views = { 'risk-calc': 'Risk Calc', strategies: 'Strategies', lp: 'LP management' };
 
 function App() {
   const [inputs, setInputs] = useState(readInitial);
@@ -248,8 +248,7 @@ function App() {
     </nav>
 
     <main className="main-content">
-      {view === 'strategies' ? <Strategies path={path} /> :
-        view === 'paper-trade' ? <FlashTrade theme={theme} /> : <>
+      {view === 'strategies' ? <Strategies path={path} /> : view === 'lp' ? <Lp path={path} /> : <>
       <section className="hero flex flex-wrap items-center justify-between gap-4" id="risk-calc"><div><h1>Plan your perp position</h1><p>Set your trade, move the price, and see how your margin changes</p></div>
         <a className={buttonVariants({ variant: 'outline', size: 'lg' })} href="#strategies">Paper trade a strategy <ArrowUpRight data-icon="inline-end" /></a>
       </section>

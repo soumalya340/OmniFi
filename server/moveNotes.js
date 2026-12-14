@@ -1,5 +1,5 @@
 import { coingecko } from './coingecko.js';
-import { FLASH_TOKENS } from '../src/flashTrade.js';
+import { TOKENS } from '../src/tokens.js';
 
 const finite = value => value == null || value === '' ? null : Number.isFinite(Number(value)) ? Number(value) : null;
 const safe = value => typeof value === 'string' ? value.slice(0, 500) : '';
@@ -37,7 +37,7 @@ export async function moveNoteResponse(requestUrl, env = process.env, fetchImpl 
 
 async function buildNote(symbol, env, fetchImpl) {
   const get = (path, params = {}) => coingecko(path, params, env, fetchImpl);
-  const known = FLASH_TOKENS.find(t => t.id === symbol)?.coingeckoId;
+  const known = TOKENS.find(t => t.id === symbol)?.coingeckoId;
   const candidates = await get('/coins/markets', { vs_currency: 'usd', symbols: symbol.toLowerCase(), price_change_percentage: '1h,24h,7d' });
   const coin = (Array.isArray(candidates) ? candidates : []).find(c => c.symbol?.toUpperCase() === symbol && (!known || c.id === known));
   if (!coin) return { symbol, note: 'CoinGecko has no matching market data for this symbol.', sources: [], marketView: null };

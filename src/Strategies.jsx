@@ -3,7 +3,7 @@ import { ArrowLeft, ChartCandlestick } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { FLASH_TOKENS } from './flashTrade.js';
+import { TOKENS } from './tokens.js';
 import { backtest, klinesUrl, LEVERAGES, PAPER_BALANCE, parseKlines, parsePerps, PERPS_URL, STRATEGIES, TIMEFRAMES, WARMUP } from './strategies.js';
 
 const percent = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(2) + '%';
@@ -24,7 +24,7 @@ const diagrams = {
   crt: ['M2 10 H87 M2 26 H87', 'M2 15 L17 21 29 18 42 33 50 23 M59 16 L67 12 73 15 88 3'],
 };
 
-const TOKEN_IDS = FLASH_TOKENS.map(t => t.id);
+const TOKEN_IDS = TOKENS.map(t => t.id);
 const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 });
 const count = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const COLUMNS = [
@@ -66,7 +66,7 @@ function TokenPicker() {
   const [sort, setSort] = useState({ key: 'volume', descending: true });
   const columns = COLUMNS;
   const needle = query.trim().toLowerCase();
-  const tokens = FLASH_TOKENS
+  const tokens = TOKENS
     .filter(token => !needle || token.id.toLowerCase().includes(needle) || token.name.toLowerCase().includes(needle))
     .sort((a, b) => {
       const x = rows[a.id]?.[sort.key] ?? -Infinity, y = rows[b.id]?.[sort.key] ?? -Infinity;
@@ -258,7 +258,7 @@ function PaperTrade({ token, ticker, strategy, timeframe }) {
 // #strategies → perps token table; #strategies/SOL/perps[/<strategy>/<timeframe>] → paper trade.
 export default function Strategies({ path = [] }) {
   const [tokenId, market, strategyId, timeframeId] = path;
-  const token = market === 'perps' && FLASH_TOKENS.find(item => item.id === tokenId);
+  const token = market === 'perps' && TOKENS.find(item => item.id === tokenId);
   const strategy = STRATEGIES.find(item => item.id === strategyId) || STRATEGIES[0];
   const timeframe = TIMEFRAMES.find(item => item.id === timeframeId) || TIMEFRAMES[3];
   useEffect(() => { window.scrollTo(0, 0); }, [tokenId, market]);

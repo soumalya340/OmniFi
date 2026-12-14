@@ -6,7 +6,7 @@ import { renderToString } from 'react-dom/server';
 import { createServer } from 'vite';
 import { createServer as createHttpServer } from 'node:http';
 
-test('OmniFi renders the calculator, strategy flow and paper trading routes through Vite', async () => {
+test('OmniFi renders the calculator, strategy flow and LP management through Vite', async () => {
   const originalStorage = globalThis.localStorage;
   const originalLocation = globalThis.location;
   let saved = { priceMode: 'manual' };
@@ -55,16 +55,22 @@ test('OmniFi renders the calculator, strategy flow and paper trading routes thro
     for (const label of ['5 min', '15 min', '30 min', '1 hour', '24 hours']) assert.match(result, new RegExp(label));
     assert.match(result, /Loading 15 min SOL candles/);
     assert.match(result, /aria-label="Leverage"/);
+    assert.equal(result.match(/<nav[^]*?<\/nav>/)[0].match(/<a /g).length, 3);
+    assert.match(result, /href="#lp"[^>]*>LP management/);
+    globalThis.location.hash = '#lp';
+    const pools = renderApp().replaceAll('<!-- -->', '');
+    assert.match(pools, /<h1>LP management/);
+    for (const pair of ['SOL-USDC', 'SOL-USDT', 'cbBTC-USDC', 'whETH-USDC']) assert.match(pools, new RegExp(`href="#lp/${pair}"`));
+    assert.match(pools, /href="#lp\/SOL-USDC"[^>]*aria-selected="true"/);
+    assert.match(pools, /Loading SOL\/USDC pools/);
+    globalThis.location.hash = '#lp/cbBTC-USDC/pool123';
+    const planner = renderApp().replaceAll('<!-- -->', '');
+    assert.match(planner, /href="#lp\/cbBTC-USDC"/);
+    assert.match(planner, /Loading pool/);
     globalThis.location.hash = '#paper-trade';
-    const paperHtml = renderApp();
-    assert.match(paperHtml, /Open menu/);
-    assert.match(paperHtml, /Solo: call the next 5 minutes to 1 hour/);
-    assert.match(paperHtml, /id="flash-basket-tab"[^>]*disabled=""[^>]*>Basket/);
-    assert.match(paperHtml, /Coming soon/);
-    assert.match(paperHtml, /Paper balance/);
-    assert.match(paperHtml, /Enter arena/i);
-    assert.doesNotMatch(paperHtml, /New position|Market chart/);
-    assert.doesNotMatch(paperHtml, /Position outlook/);
+    const removed = renderApp();
+    assert.match(removed, /Position outlook/);
+    assert.doesNotMatch(removed, /Enter arena|href="#paper-trade"/);
     globalThis.location.hash = '';
     saved = { entryMode: 'live', priceMode: 'live' };
     const waitingHtml = renderApp();
