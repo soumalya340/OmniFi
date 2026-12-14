@@ -428,3 +428,14 @@ td.liq-cell::before { height: 12px; vertical-align: -1px; }
 .wallet-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .wallet-menu button:hover { background: rgba(255,255,255,.06); }
 .wallet-note { padding: 10px; color: var(--fg-3); font-size: 13px; line-height: 1.4; }
+
+.perp-markets { margin-top: 16px; padding: 24px; min-width: 0; }
+.perp-markets :is(p, label, small, a) { color: var(--fg-2); font-size: 13px; }
+.perp-markets p { margin: 12px 0; }
+.perp-markets a { text-decoration: underline; text-underline-offset: 3px; }
+.perp-markets select { color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.perp-markets [data-slot="table-container"] { margin-bottom: 12px; max-height: 440px; }
+.perp-markets thead { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+@media (max-width: 640px) {
+  .perp-markets { margin-top: 12px; padding: 16px; }
+}

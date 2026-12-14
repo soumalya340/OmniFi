@@ -4,6 +4,7 @@ import { calculateTrade, compareLeverages, DEFAULTS, MAX_LEVERAGE, normalizeLeve
 import { PRICE_SOURCES, normalizeAsset, resolveTradePrices } from './priceFeed.js';
 import { useLivePrice } from './useLivePrice.js';
 import TradingViewChart from './TradingViewChart.jsx';
+import PerpMarkets from './PerpMarkets.jsx';
 import FlashTrade from './FlashTrade.jsx';
 import WalletButton from './WalletButton.jsx';
 import { cn } from '@/lib/utils';
@@ -334,6 +335,8 @@ function App() {
           </>}
         </section>
       </div>
+
+      <PerpMarkets key={inputs.symbol} asset={inputs.symbol} side={inputs.side} />
 
       {trade && <>
         <section className="panel analysis-panel" aria-label="Trade analysis">
