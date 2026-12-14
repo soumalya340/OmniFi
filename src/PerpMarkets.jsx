@@ -71,12 +71,14 @@ export default function PerpMarkets({ asset, side }) {
         <p>{rows.length} contracts{data.partial && ' · Partial coverage'} · {sort === 'funding' && (side === 'long' ? 'Lowest rates first. ' : 'Highest rates first. ')}Funding intervals vary by venue. Check the interval and fees before comparing costs.</p>
         <Table>
           <TableHeader><TableRow>
+            <TableHead className="w-10 text-right" aria-label="Row number">#</TableHead>
             <TableHead>Venue / contract</TableHead>
             {['Funding', label + ' side', 'Basis (bps)', 'Open interest', '24h volume', 'Last trade'].map(name =>
               <TableHead className="text-right" key={name}>{name}</TableHead>)}
           </TableRow></TableHeader>
-          <TableBody>{(expanded ? rows : rows.slice(0, 5)).map(row =>
+          <TableBody>{(expanded ? rows : rows.slice(0, 5)).map((row, index) =>
             <TableRow key={row.id}>
+              <TableCell className="text-right num text-muted-foreground">{index + 1}</TableCell>
               <TableCell>{row.venue}<small className="block">{row.contract}</small></TableCell>
               <TableCell className="text-right num">{row.funding == null ? '—' : signed(row.funding, 6) + '%'}</TableCell>
               <TableCell className={'text-right ' + (row.cashFlow > 0 ? 'positive' : row.cashFlow < 0 ? 'negative' : '')}>
