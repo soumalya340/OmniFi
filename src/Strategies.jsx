@@ -1,273 +1,233 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ChartCandlestick } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useEffect, useMemo, useState } from 'react';
+import { PERPS_URL, parsePerps } from './strategies.js';
+import { PAPER_START_BALANCE, PAPER_STORAGE_KEY, freshQuote, openPaperCall, paperNet, settlePaperCalls } from './paperTrade.js';
 import { TOKENS } from './tokens.js';
-import { backtest, klinesUrl, LEVERAGES, PAPER_BALANCE, parseKlines, parsePerps, PERPS_URL, STRATEGIES, TIMEFRAMES, WARMUP } from './strategies.js';
+import { TradingViewEmbed } from './TradingViewChart.jsx';
+import { tradingViewChartUrl, tradingViewSymbol } from './tradingView.js';
 
-const percent = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(2) + '%';
-const cents = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const small = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumSignificantDigits: 4 });
-const usd = { format: n => (n >= 1 ? cents : small).format(n) };
-const balance = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
-const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-const timestamp = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
-const tone = n => n > 0 ? 'positive' : n < 0 ? 'negative' : '';
+const ASSETS = TOKENS;
+const IDS = ASSETS.map(asset => asset.id);
+const FRAMES = ['1m', '30m', '1h'];
+const TV_INTERVAL = { '1m': '1', '30m': '30', '1h': '60' };
+const currency = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const amount = value => Number.isFinite(value) ? `${value < 0 ? '−' : ''}$${currency.format(Math.abs(value))}` : '—';
+const signed = value => Number.isFinite(value) ? `${value > 0 ? '+' : ''}${amount(value)}` : '—';
+const price = value => Number.isFinite(value) && value > 0 ? `$${value.toLocaleString('en-US', { minimumFractionDigits: value < .001 ? 8 : value < 1 ? 4 : 2, maximumFractionDigits: value < .001 ? 8 : value < 1 ? 4 : 2 })}` : '—';
+const percent = value => Number.isFinite(value) ? `${value > 0 ? '+' : ''}${value.toFixed(2)}%` : '—';
+const remaining = ms => `${Math.floor(Math.max(0, ms) / 60_000)}:${String(Math.floor(Math.max(0, ms) % 60_000 / 1000)).padStart(2, '0')}`;
+const K = ({ children }) => <b className="k">[{children}]</b>;
 
-// Illustrations of each rule, separate from the historical chart.
-const diagrams = {
-  'sma-15-50': ['M1 31 Q18 2 31 18 T59 18 T89 5', 'M1 24 Q30 29 55 19 T89 16'],
-  'sma-50-100': ['M1 29 C33 32 44 7 89 6', 'M1 20 C33 21 54 24 89 14'],
-  'ema-50-100': ['M1 28 Q12 34 22 25 T43 24 T68 13 T89 4', 'M1 20 Q35 26 55 20 T89 15'],
-  bollinger: ['M1 8 C28 20 51 0 89 6 M1 26 C28 14 51 37 89 28', 'M1 16 L15 19 31 15 46 22 57 34 68 17 76 20 89 11'],
-  crt: ['M2 10 H87 M2 26 H87', 'M2 15 L17 21 29 18 42 33 50 23 M59 16 L67 12 73 15 88 3'],
-};
-
-const TOKEN_IDS = TOKENS.map(t => t.id);
-const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 });
-const count = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
-const COLUMNS = [
-  { key: 'price', label: 'mark', format: usd.format },
-  { key: 'changePct', label: '24h', format: percent, tone: true },
-  { key: 'funding', label: 'funding 1h', format: n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(4) + '%', tone: true },
-  { key: 'interest', label: 'open int', format: compact.format },
-  { key: 'volume', label: 'vol 24h', format: compact.format },
-  { key: 'maxLeverage', label: 'max lev', format: n => `${n}×` },
-];
-// Hyperliquid perps for every paper token, refreshed every 30 seconds.
-function usePerps() {
-  const [state, setState] = useState({ rows: {}, error: false });
-  useEffect(() => {
-    const controller = new AbortController();
-    const load = () => fetch(PERPS_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"type":"metaAndAssetCtxs"}', signal: controller.signal })
-      .then(response => response.ok ? response.json() : Promise.reject())
-      .then(payload => setState({ rows: parsePerps(payload, TOKEN_IDS), error: false }))
-      .catch(() => { if (!controller.signal.aborted) setState(previous => ({ ...previous, error: true })); });
-    load();
-    const timer = setInterval(load, 30_000);
-    return () => { controller.abort(); clearInterval(timer); };
-  }, []);
-  return state;
-}
-
-function Quote({ ticker }) {
-  if (!ticker) return <span className="token-quote"><b>—</b></span>;
-  return <span className="token-quote"><b>{usd.format(ticker.price)}</b><small className={tone(ticker.changePct)}>{percent(ticker.changePct)} 24h</small></span>;
-}
-
-function TokenGlyph({ token }) {
-  return <span className="token-glyph" aria-hidden="true">{token.symbol}</span>;
-}
-
-function TokenPicker() {
-  const { rows, error } = usePerps();
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState({ key: 'volume', descending: true });
-  const columns = COLUMNS;
-  const needle = query.trim().toLowerCase();
-  const tokens = TOKENS
-    .filter(token => !needle || token.id.toLowerCase().includes(needle) || token.name.toLowerCase().includes(needle))
-    .sort((a, b) => {
-      const x = rows[a.id]?.[sort.key] ?? -Infinity, y = rows[b.id]?.[sort.key] ?? -Infinity;
-      return (sort.descending ? y - x : x - y) || a.id.localeCompare(b.id);
-    });
-  const open = token => { location.hash = `strategies/${token.id}/perps`; };
-  return <>
-    <header className="hero">
-      <h1>Pick a token</h1>
-      <p>Pick a perps market, then paper trade a strategy with {balance.format(PAPER_BALANCE)} in virtual funds.</p>
-    </header>
-    <section className="panel market-table">
-      <div className="market-table-head">
-        <h2 className="market-title"><ChartCandlestick size={16} aria-hidden="true" />Perps</h2>
-        <input type="search" className="market-search" placeholder="find token or symbol" aria-label="Find token or symbol"
-          value={query} onChange={event => setQuery(event.target.value)} />
-      </div>
-      <div className="market-table-scroll">
-        <table>
-          <thead><tr>
-            <th scope="col">token</th>
-            {columns.map(column => <th key={column.key} scope="col" aria-sort={sort.key === column.key ? (sort.descending ? 'descending' : 'ascending') : undefined}>
-              <button type="button" onClick={() => setSort(previous => ({ key: column.key, descending: previous.key === column.key ? !previous.descending : true }))}>
-                {column.label}<span aria-hidden="true">{sort.key === column.key ? (sort.descending ? '↓' : '↑') : '↕'}</span>
-              </button>
-            </th>)}
-          </tr></thead>
-          <tbody>{tokens.map(token => {
-            const row = rows[token.id];
-            return <tr key={token.id} onClick={() => open(token)}>
-              <th scope="row"><a href={`#strategies/${token.id}/perps`} onClick={event => event.stopPropagation()}>
-                <TokenGlyph token={token} /><b>{token.id}</b><span>{token.name}</span></a></th>
-              {columns.map(column => <td key={column.key} className={column.tone && row ? tone(row[column.key]) : ''}>
-                {row && Number.isFinite(row[column.key]) ? column.format(row[column.key]) : '—'}</td>)}
-            </tr>;
-          })}</tbody>
-        </table>
-        {!tokens.length && <p className="market-empty">No token matches “{query}”.</p>}
-      </div>
-      <p className="market-foot">{error ? 'Live data is unavailable right now. You can still open any token.' : 'Hyperliquid perps · USDC margined · refreshes every 30 s'}</p>
-    </section>
-  </>;
-}
-
-function AssetHeader({ token, ticker, back, backLabel, title, children }) {
-  return <header className="hero">
-    <a className="strategy-back" href={back}><ArrowLeft size={16} /> {backLabel}</a>
-    <div className="asset-head">
-      <TokenGlyph token={token} />
-      <div><h1>{title}</h1><p>{children}</p></div>
-      <Quote ticker={ticker} />
-    </div>
-  </header>;
-}
-
-function PriceChart({ bars, lines, trades, token, intraday }) {
-  const series = [{ label: token, values: bars.map(b => b.close) }, ...lines];
-  const values = series.flatMap(line => line.values.slice(WARMUP)).filter(Number.isFinite);
-  const min = Math.min(...values, ...trades.map(t => t.exit));
-  const max = Math.max(...values);
-  const x = i => 100 * (i - WARMUP) / (bars.length - 1 - WARMUP);
-  const y = value => max === min ? 50 : 90 - 80 * (value - min) / (max - min);
-  function path(points) {
-    return points.slice(WARMUP).map((value, offset) => {
-      if (!Number.isFinite(value)) return '';
-      const i = offset + WARMUP;
-      const command = offset && Number.isFinite(points[i - 1]) ? 'L' : 'M';
-      return `${command}${x(i)},${y(value)}`;
-    }).join('');
-  }
-  const colors = ['var(--text)', 'var(--amber)', 'var(--positive)'];
-  const label = intraday ? timestamp : day;
-  return <figure>
-    <figcaption className="flex flex-wrap gap-x-4 gap-y-1">
-      {series.map((line, i) => <span key={line.label} style={{ color: colors[i] }}>{line.label}</span>)}
-      <span><span className="positive">▲</span> Entry</span><span><span className="negative">▼</span> Exit</span>
-    </figcaption>
-    <div className="strategy-plot" role="img" aria-label={`${token} closes with ${trades.length} paper trades`}>
-      {(max === min ? [max] : [max, (min + max) / 2, min]).map((value, i) => <div key={i} className="strategy-gridline" style={{ top: y(value) + '%' }}>
-        <span>{usd.format(value)}</span>
-      </div>)}
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        {series.map(({ label, values }, i) => <path key={label} d={path(values)} fill="none" stroke={colors[i]}
-          strokeWidth={i ? 1.4 : 2} strokeDasharray={i ? '5 4' : undefined} vectorEffect="non-scaling-stroke" />)}
-      </svg>
-      {trades.map(t => <React.Fragment key={t.start}>
-        <span className="strategy-mark positive" style={{ left: x(t.start) + '%', top: y(bars[t.start].close) + '%' }}>▲</span>
-        <span className="strategy-mark negative" style={{ left: x(t.end) + '%', top: y(t.exit) + '%' }}>▼</span>
-      </React.Fragment>)}
-    </div>
-    <div className="strategy-dates">{[WARMUP, Math.floor((bars.length + WARMUP) / 2), bars.length - 1].map(i =>
-      <span key={i}>{label.format(bars[i].time)}</span>)}</div>
-  </figure>;
-}
-
-function Results({ bars, strategy, leverage, token, timeframe }) {
-  const result = backtest(strategy, bars, 'perps', leverage);
-  const { trades, wins, returnPct, holdPct, drawdownPct, live } = result;
-  const liquidated = trades.at(-1)?.liquidated;
-  const ending = PAPER_BALANCE * (1 + returnPct / 100);
-  const last = bars.at(-1);
-  return <>
-    <div className={`paper-summary ${returnPct > 0 ? 'gain' : returnPct < 0 ? 'loss' : ''}`}>
-      <div><span>Paper balance</span><strong>{balance.format(ending)}</strong><small>Started with {balance.format(PAPER_BALANCE)}</small></div>
-      <div className="paper-signal"><span>Signal now</span>
-        <strong className={live ? 'positive' : ''}>{live ? `Long ${token}` : 'Stay flat'}</strong>
-        <small>As of the {timestamp.format(last.time)} UTC candle at {usd.format(last.close)}</small></div>
-    </div>
-    <dl className="strategy-stats">
-      <div><dt>Strategy return</dt><dd className={tone(returnPct)}>{percent(returnPct)}</dd></div>
-      <div><dt>Buy and hold</dt><dd>{percent(holdPct)}</dd></div>
-      <div><dt>Max drawdown</dt><dd>{percent(drawdownPct)}</dd></div>
-      <div><dt>Winning trades</dt><dd>{trades.length ? `${wins} of ${trades.length}` : '—'}</dd></div>
-    </dl>
-    <PriceChart bars={bars} lines={result.lines} trades={trades} token={token} intraday={timeframe.id !== '1d'} />
-    {liquidated && <p className="negative">The position was liquidated. The paper run stopped after losing all margin.</p>}
-    {!trades.length && <p>No trades triggered in this window.</p>}
-    <p>Binance spot · {timeframe.label} {token}/USDT candles · UTC. The first {WARMUP} candles warm up the indicators. Each entry uses the full paper balance, fills at a candle close, and any open trade settles at the last close. Fees, funding and slippage are excluded. Spot candles stand in for perp prices. A candle low reaching the liquidation price wipes out margin at 0.5% maintenance.</p>
-    {!!trades.length && <details>
-      <summary>Paper trades ({trades.length})</summary>
-      <Table>
-        <TableHeader><TableRow>{['Entry (UTC)', 'Price', 'Exit (UTC)', 'Price', 'Return'].map((label, i) =>
-          <TableHead key={i}>{label}</TableHead>)}</TableRow></TableHeader>
-        <TableBody>{trades.map(t => <TableRow key={t.start}>
-          <TableCell>{timestamp.format(bars[t.start].time)}</TableCell><TableCell>{usd.format(bars[t.start].close)}</TableCell>
-          <TableCell>{timestamp.format(bars[t.end].time)}{t.liquidated && ' · Liquidated'}</TableCell>
-          <TableCell>{usd.format(t.exit)}</TableCell><TableCell className={tone(t.returnPct)}>{percent(t.returnPct)}</TableCell>
-        </TableRow>)}</TableBody>
-      </Table>
-    </details>}
-  </>;
-}
-
-function History({ token, timeframe, ...props }) {
-  const [bars, setBars] = useState(null);
-  const [error, setError] = useState('');
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(klinesUrl(token, timeframe.id), { signal: controller.signal })
-      .then(response => response.ok ? response.json() : Promise.reject())
-      .then(rows => setBars(parseKlines(rows)))
-      .catch(() => { if (!controller.signal.aborted) setError(`Could not load ${timeframe.label} ${token} candles.`); });
-    return () => controller.abort();
-  }, [token, timeframe, retry]);
-  if (error) return <div role="alert">{error} <Button variant="outline" onClick={() => { setError(''); setRetry(retry + 1); }}>Retry</Button></div>;
-  if (!bars) return <p role="status">Loading {timeframe.label} {token} candles…</p>;
-  return <Results {...props} token={token} timeframe={timeframe} bars={bars} />;
-}
-
-function PaperTrade({ token, ticker, strategy, timeframe }) {
-  const [leverage, setLeverage] = useState(2);
-  const go = (next = {}) => {
-    location.hash = ['strategies', token.id, 'perps', next.strategy || strategy.id, next.timeframe || timeframe.id].join('/');
-  };
-  return <>
-    <AssetHeader token={token} ticker={ticker} back="#strategies" backLabel="Perps tokens" title={`${token.id} Perps paper trade`}>
-      Pick a strategy and a candle timeframe. Results replay recent {token.id} prices with virtual funds.
-    </AssetHeader>
-    <section className="panel strategy-setup" aria-label="Strategy setup">
-      <h2>Strategy</h2>
-      <div className="strategy-options" role="radiogroup" aria-label="Strategy">
-        {STRATEGIES.map(item => <button key={item.id} type="button" role="radio" aria-checked={item.id === strategy.id} onClick={() => go({ strategy: item.id })}>
-          <svg viewBox="0 0 90 38" fill="none" strokeWidth="1.8" aria-hidden="true">
-            <path d={diagrams[item.id][0]} stroke="var(--mint)" />
-            <path d={diagrams[item.id][1]} stroke="var(--amber)" />
-          </svg>
-          <b>{item.name}</b><small>{item.description}</small>
-        </button>)}
-      </div>
-      <p className="strategy-rule">{strategy.rule}</p>
-      <div className="strategy-controls">
-        <div><h2>Timeframe</h2>
-          <ToggleGroup aria-label="Timeframe" variant="outline" value={[timeframe.id]} spacing={0} onValueChange={next => next.length && go({ timeframe: next[0] })}>
-            {TIMEFRAMES.map(item => <ToggleGroupItem key={item.id} value={item.id}>{item.label}</ToggleGroupItem>)}
-          </ToggleGroup></div>
-        <div><h2>Leverage</h2>
-          <ToggleGroup aria-label="Leverage" variant="outline" value={[leverage]} spacing={0} onValueChange={next => next.length && setLeverage(next[0])}>
-            {LEVERAGES.map(value => <ToggleGroupItem key={value} value={value}>{value}×</ToggleGroupItem>)}
-          </ToggleGroup></div>
-      </div>
-    </section>
-    <section className="panel strategy-results" aria-label="Paper trade results">
-      <History key={`${token.id}-${timeframe.id}`} token={token.id} timeframe={timeframe} strategy={strategy} leverage={leverage} />
-    </section>
-  </>;
-}
-
-// #strategies → perps token table; #strategies/SOL/perps[/<strategy>/<timeframe>] → paper trade.
-export default function Strategies({ path = [] }) {
-  const [tokenId, market, strategyId, timeframeId] = path;
-  const token = market === 'perps' && TOKENS.find(item => item.id === tokenId);
-  const strategy = STRATEGIES.find(item => item.id === strategyId) || STRATEGIES[0];
-  const timeframe = TIMEFRAMES.find(item => item.id === timeframeId) || TIMEFRAMES[3];
-  useEffect(() => { window.scrollTo(0, 0); }, [tokenId, market]);
-  return <section className="strategy-page">
-    {token ? <Trading token={token} strategy={strategy} timeframe={timeframe} /> : <TokenPicker />}
+function Panel({ number, title, aside, right, children, className = '' }) {
+  return <section className={`t-panel paper-panel ${className}`}>
+    <div className="t-ttl"><h2><K>{number}</K> {title}</h2>{aside && <span className="d">{aside}</span>}</div>
+    {right && <div className="t-ttl-r">{right}</div>}
+    {children}
   </section>;
 }
 
-function Trading(props) {
-  const { rows } = usePerps();
-  return <PaperTrade {...props} ticker={rows[props.token.id]} />;
+function readPaper() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PAPER_STORAGE_KEY) || 'null');
+    if (saved && Number.isFinite(saved.balance) && saved.balance >= 0 && Array.isArray(saved.calls)) return saved;
+  } catch { /* storage may be unavailable */ }
+  return { balance: PAPER_START_BALANCE, calls: [] };
+}
+
+function useMarket() {
+  const [market, setMarket] = useState({ quotes: {}, error: false });
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const response = await fetch(PERPS_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"type":"metaAndAssetCtxs"}' });
+        if (!response.ok) throw new Error('Market data unavailable');
+        const rows = parsePerps(await response.json(), IDS);
+        const receivedAt = Date.now();
+        if (active) setMarket({ quotes: Object.fromEntries(Object.entries(rows).map(([id, row]) => [id, { ...row, receivedAt }])), error: false });
+      } catch { if (active) setMarket(previous => ({ ...previous, error: true })); }
+    };
+    load();
+    const timer = setInterval(load, 15_000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
+  return market;
+}
+
+function useCandles(asset, frame, enabled) {
+  const [state, setState] = useState({ candles: [], error: false, key: '' });
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    const key = `${asset}-${frame}`;
+    const load = async () => {
+      const endTime = Date.now();
+      const minutes = frame === '1h' ? 60 : frame === '30m' ? 30 : 1;
+      try {
+        const response = await fetch(PERPS_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'candleSnapshot', req: { coin: asset, interval: frame, startTime: endTime - 120 * minutes * 60_000, endTime } }) });
+        if (!response.ok) throw new Error('Candles unavailable');
+        const rows = await response.json();
+        if (!Array.isArray(rows)) throw new Error('Invalid candles');
+        const candles = rows.filter(row => Number(row.T) < endTime).map(row => ({ time: Number(row.t), open: Number(row.o), high: Number(row.h), low: Number(row.l), close: Number(row.c), volume: Number(row.v) }))
+          .filter(row => row.open > 0 && row.high > 0 && row.low > 0 && row.close > 0);
+        if (active) setState({ candles, error: false, key });
+      } catch { if (active) setState(previous => ({ ...previous, error: true, key })); }
+    };
+    setState({ candles: [], error: false, key });
+    load();
+    const timer = setInterval(load, 30_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [asset, frame, enabled]);
+  return state.key === `${asset}-${frame}` ? state : { candles: [], error: false };
+}
+
+function Chart({ candles, quote, frame }) {
+  const rows = candles.slice(-88);
+  if (rows.length < 2) return <div className="paper-chart-empty" role="status">Loading {frame} candles…</div>;
+  const min = Math.min(...rows.map(row => row.low));
+  const max = Math.max(...rows.map(row => row.high));
+  const pad = (max - min || max * .01) * .08;
+  const span = max - min + pad * 2;
+  const y = value => 12 + (max + pad - value) / span * 232;
+  const x = index => 12 + index * 896 / rows.length;
+  const width = Math.max(2, 896 / rows.length * .62);
+  const maxVolume = Math.max(1, ...rows.map(row => row.volume));
+  const mark = quote?.price > 0 ? quote.price : rows.at(-1).close;
+  return <div className="paper-chart-wrap">
+    <svg className="paper-chart" viewBox="0 0 1000 330" preserveAspectRatio="none" role="img" aria-label={`${frame} ${rows.length} market candles, last close ${price(rows.at(-1).close)}`}>
+      {[0, 1, 2, 3, 4].map(i => { const value = max + pad - i * span / 4; return <g key={i}><line x1="0" x2="920" y1={y(value)} y2={y(value)} className="paper-gridline" /><text x="930" y={y(value) + 4} className="paper-axis">{price(value)}</text></g>; })}
+      {rows.map((row, i) => { const fill = row.close >= row.open ? 'var(--t-green)' : 'var(--t-red)'; const cx = x(i) + width / 2; return <g key={row.time} fill={fill}>
+        <rect x={cx - .5} y={y(row.high)} width="1" height={Math.max(1, y(row.low) - y(row.high))} />
+        <rect x={x(i)} y={y(Math.max(row.open, row.close))} width={width} height={Math.max(2, Math.abs(y(row.open) - y(row.close)))} />
+        <rect x={x(i)} y={294 - row.volume / maxVolume * 40} width={width} height={row.volume / maxVolume * 40} opacity=".45" />
+      </g>; })}
+      {mark >= min - pad && mark <= max + pad && <><line x1="0" x2="920" y1={y(mark)} y2={y(mark)} className="paper-markline" /><rect x="922" y={y(mark) - 10} width="76" height="20" fill="var(--t-cyan)" /><text x="930" y={y(mark) + 4} className="paper-marklabel">{price(mark)}</text></>}
+    </svg>
+    <div className="paper-chart-times"><span>{new Date(rows[0].time).toLocaleString()}</span><span>{new Date(rows.at(-1).time).toLocaleString()}</span></div>
+  </div>;
+}
+
+function signalsFrom(candles) {
+  const closes = candles.map(row => row.close);
+  if (closes.length < 61) return [];
+  const last = closes.at(-1);
+  const avg = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const recent = avg(closes.slice(-30));
+  const older = avg(closes.slice(-60, -30));
+  const change = (last / closes.at(-61) - 1) * 100;
+  return [
+    { name: 'price', up: change >= 0, value: `${Math.abs(change).toFixed(2)}% ${change >= 0 ? 'up' : 'down'}` },
+    { name: 'trend', up: recent >= older, value: recent >= older ? 'rising' : 'falling' },
+    { name: 'average', up: last >= recent, value: last >= recent ? 'above avg' : 'below avg' },
+    { name: 'long move', up: last >= closes.at(-21), value: last >= closes.at(-21) ? 'rising' : 'falling' },
+    { name: 'short move', up: last >= closes.at(-6), value: last >= closes.at(-6) ? 'rising' : 'falling' },
+  ];
+}
+
+export default function Strategies({ path = [] }) {
+  const routeAsset = ASSETS.find(item => item.id === path[0]);
+  const [selected, setSelected] = useState('SOL');
+  const asset = routeAsset?.id || selected;
+  const arena = !!routeAsset;
+  const [duration, setDuration] = useState(5);
+  const [frame, setFrame] = useState('1m');
+  const [chartMode, setChartMode] = useState('tradingview');
+  const [leverage, setLeverage] = useState(1);
+  const [margin, setMargin] = useState('50');
+  const [stop, setStop] = useState(15);
+  const [take, setTake] = useState(30);
+  const [paper, setPaper] = useState(readPaper);
+  const [error, setError] = useState('');
+  const [now, setNow] = useState(Date.now);
+  const market = useMarket();
+  const quote = market.quotes[asset];
+  const chartSymbol = tradingViewSymbol('binance', asset, 'USDT');
+  const chartUrl = tradingViewChartUrl(chartSymbol);
+  const candleState = useCandles(asset, frame, arena);
+  const signals = useMemo(() => signalsFrom(candleState.candles), [candleState.candles]);
+  const openCalls = paper.calls.filter(call => call.status === 'open');
+  const callMargin = Number(margin);
+  const canCall = freshQuote(quote, now) && callMargin >= .5 && callMargin <= paper.balance;
+
+  useEffect(() => { try { localStorage.setItem(PAPER_STORAGE_KEY, JSON.stringify(paper)); } catch { /* storage may be unavailable */ } }, [paper]);
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  useEffect(() => { setPaper(previous => settlePaperCalls(previous, market.quotes, now)); }, [market.quotes, now]);
+
+  const enter = () => { location.hash = `strategies/${selected}`; window.scrollTo(0, 0); };
+  const leave = () => { location.hash = 'strategies'; window.scrollTo(0, 0); };
+  const open = direction => {
+    if (!canCall) { setError(freshQuote(quote, now) ? 'Margin must be between $0.50 and your available paper balance.' : 'Wait for a fresh market quote before opening a call.'); return; }
+    setPaper(previous => openPaperCall(previous, { asset, direction, margin: callMargin, leverage, stop, take, duration }, quote, now));
+    setError('');
+  };
+  const close = id => {
+    const latest = market.quotes[paper.calls.find(call => call.id === id)?.asset];
+    if (!freshQuote(latest, now)) { setError('Wait for a fresh quote to close this call.'); return; }
+    setPaper(previous => settlePaperCalls(previous, market.quotes, now, id));
+    setError('');
+  };
+  useEffect(() => {
+    const onKey = event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || /INPUT|TEXTAREA|SELECT|BUTTON|A/.test(event.target.tagName) || event.target.isContentEditable) return;
+      const key = event.key;
+      if (!arena) {
+        if (key === 'j' || key === 'ArrowDown' || key === 'k' || key === 'ArrowUp') { event.preventDefault(); setSelected(current => IDS[Math.max(0, Math.min(IDS.length - 1, IDS.indexOf(current) + (key === 'j' || key === 'ArrowDown' ? 1 : -1)))]); }
+        if (key === 'ArrowLeft' || key === 'ArrowRight') { event.preventDefault(); setDuration(current => current === 5 ? 15 : 5); }
+        if (key === 'Enter') enter();
+      } else {
+        if (key === 'm') leave();
+        if (key === 'u' || key === 'd') open(key === 'u' ? 'up' : 'down');
+        if (key === '1' || key === '2' || key === '3') setMargin((paper.balance * [0.1, 0.5, 1][Number(key) - 1]).toFixed(2));
+        if (key === '[' || key === ']') setLeverage(current => Math.max(1, Math.min(30, current + (key === ']' ? 1 : -1))));
+        if (key === 'ArrowLeft' || key === 'ArrowRight') { event.preventDefault(); setStop(current => Math.max(5, Math.min(50, current + (key === 'ArrowRight' ? 5 : -5)))); }
+        if (key === 'ArrowUp' || key === 'ArrowDown') { event.preventDefault(); setTake(current => Math.max(5, Math.min(100, current + (key === 'ArrowUp' ? 5 : -5)))); }
+        if (key === 'x' && openCalls.length) close(openCalls[0].id);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
+
+  return <div className="paper-page">
+    <div className="paper-modes"><span className="y">paper trade</span><span className="d">· pick an asset, call it up or down</span><span className="paper-balance">available <strong>{amount(paper.balance)}</strong> USDC</span></div>
+    {!arena ? <>
+      <Panel number="1" title="Assets" aside="each asset has its own chart and paper calls">
+        <div className="t-scroll"><table className="t-table paper-assets"><thead><tr><th className="l t-cur-col" /><th className="l">token <span className="d">[j/k]</span></th><th className="l">name</th><th>mark price</th><th>24h change</th><th className="l">trend</th></tr></thead>
+          <tbody>{ASSETS.map(item => { const row = market.quotes[item.id]; return <tr key={item.id} className={selected === item.id ? 'sel' : ''} onClick={() => setSelected(item.id)} onDoubleClick={() => { setSelected(item.id); location.hash = `strategies/${item.id}`; }}>
+            <td className="t-cur">{selected === item.id ? '›' : ''}</td><td className="l w">{item.symbol} {item.id}</td><td className="l d">{item.name}</td><td>{price(row?.price)}</td><td className={row?.changePct >= 0 ? 'g' : 'r'}>{percent(row?.changePct)}</td><td className="l"><span className={row?.changePct >= 0 ? 'g' : 'r'}>{Number.isFinite(row?.changePct) ? `${row.changePct >= 0 ? '▲' : '▼'} ${Math.abs(row.changePct).toFixed(2)}% over 24h` : '—'}</span></td>
+          </tr>; })}</tbody></table></div>
+        <p className="t-note">Hyperliquid perpetual mark prices · refresh every 15 seconds. Paper calls place no orders.</p>
+      </Panel>
+      <div className="t-grid t-g2 paper-lobby-bottom">
+        <Panel number="2" title="Duration" aside="[←/→]"><div className="t-chips paper-duration">{[5, 15].map(value => <button key={value} type="button" className="t-opt" aria-pressed={duration === value} onClick={() => setDuration(value)}>{value} min</button>)}</div><p className="t-note">The call settles on the first fresh quote after the timer, or earlier when a stop loss or take profit is reached.</p></Panel>
+        <Panel number="3" title="Ready"><div className="t-stats t-cols-3 paper-ready-stats"><div className="t-stat"><div className="t">available balance</div><div className="v num">{amount(paper.balance)}</div></div><div className="t-stat"><div className="t">duration</div><div className="v num">{duration}:00</div></div><div className="t-stat"><div className="t">stop loss</div><div className="v">set in arena</div></div></div><div className="paper-enter"><button type="button" className="t-btn paper-primary" onClick={enter}>[Enter] enter arena — {selected} {duration}MIN →</button></div></Panel>
+      </div>
+    </> : <div className="paper-arena">
+      <div className="paper-arena-main">
+        <Panel number="1" title="Chart" aside={<span className="t-chips">{FRAMES.map(value => <button key={value} type="button" className="t-opt" aria-pressed={frame === value} onClick={() => setFrame(value)}>{value}</button>)}</span>} right={<button type="button" className="t-link" onClick={leave}>[m] ‹ change market</button>}>
+          <div className="paper-chart-head"><div><div className="w">{chartMode === 'tradingview' ? `${asset} / USDT · ${frame} · Binance spot` : `${asset} / USDC · ${frame} · Hyperliquid`} <span className="y">≈ indicative</span></div><div className="d paper-ohlc">{chartMode === 'tradingview' ? 'TradingView chart · paper calls use the Hyperliquid mark price' : candleState.candles.length ? (() => { const last = candleState.candles.at(-1); return `O ${price(last.open)}  H ${price(last.high)}  L ${price(last.low)}  C ${price(last.close)}`; })() : 'Waiting for candles'}</div></div><div className="paper-quote"><strong>{price(quote?.price)}</strong><span className={quote?.changePct >= 0 ? 'g' : 'r'}>{percent(quote?.changePct)} 24h</span></div></div>
+          <div className="t-chips paper-chart-modes" role="group" aria-label="Chart view"><button type="button" className="t-opt" aria-pressed={chartMode === 'tradingview'} onClick={() => setChartMode('tradingview')}>TradingView</button><button type="button" className="t-opt" aria-pressed={chartMode === 'candles'} onClick={() => setChartMode('candles')}>Hyperliquid candles</button>{chartMode === 'tradingview' && <a className="t-link" href={chartUrl} target="_blank" rel="noopener noreferrer">open full chart ↗</a>}</div>
+          {chartMode === 'tradingview' ? <TradingViewEmbed symbol={chartSymbol} theme="dark" interval={TV_INTERVAL[frame]} className="t-tv paper-tv" /> : <Chart candles={candleState.candles} quote={quote} frame={frame} />}
+          <p className="t-note">{chartMode === 'tradingview' ? 'TradingView shows Binance spot prices, which may differ from the Hyperliquid perpetual mark quote. ' : 'Hyperliquid trade candles and perpetual mark quote. '}Calls settle from sampled Hyperliquid mark quotes; fast moves between samples may be missed. {candleState.error && 'Hyperliquid candles are temporarily unavailable.'}</p>
+        </Panel>
+        <Panel number="2" title="Market signals" right={signals.length ? <span className={signals.filter(signal => signal.up).length >= 3 ? 'g' : 'r'}>{signals.filter(signal => signal.up).length} of 5 point up</span> : 'waiting for candles'}>
+          {signals.length ? <div className="paper-signals">{signals.map(signal => <div key={signal.name}><span className="d">{signal.name}</span><strong className={signal.up ? 'g' : 'r'}>{signal.up ? '▲' : '▼'} {signal.value}</strong></div>)}</div> : <p className="t-note">Collecting at least 60 closed candles for the selected timeframe.</p>}
+        </Panel>
+        {paper.calls.length > 0 && <Panel number="4" title="Your calls" aside={`${openCalls.length} open`}>
+          <div className="t-scroll"><table className="t-table paper-calls"><thead><tr><th className="l">call</th><th>margin</th><th>lev</th><th>SL / TP</th><th>entry</th><th>now / exit</th><th>P&amp;L</th><th className="l">status</th><th /></tr></thead><tbody>{paper.calls.map(call => { const current = market.quotes[call.asset]; const pnl = call.status === 'open' ? paperNet(call, current?.price) : call.pnl; return <tr key={call.id}><td className={`l ${call.direction === 'up' ? 'g' : 'r'}`}>{call.asset} {call.direction === 'up' ? '↑ up' : '↓ down'}</td><td>{amount(call.margin)}</td><td>{call.leverage}×</td><td className="d">{call.stop}% / {call.take}%</td><td>{price(call.entry)}</td><td>{price(call.status === 'open' ? current?.price : call.exit)}</td><td className={pnl >= 0 ? 'g' : 'r'}>{signed(pnl)}</td><td className="l d">{call.status === 'open' ? `${remaining(call.expiresAt - now)} left` : call.reason}</td><td>{call.status === 'open' && <button type="button" className="t-link" onClick={() => close(call.id)}>close</button>}</td></tr>; })}</tbody></table></div>
+        </Panel>}
+        <Panel number="5" title={`Strategy · ${asset}`} right={<span className="y">coming soon</span>}><div className="paper-strategy-soon"><strong>Strategy automation is coming soon.</strong><p className="t-note">Predefined rules, the rule builder, and automated sessions will appear here. Paper calls above are available now.</p></div></Panel>
+      </div>
+      <div className="paper-arena-side"><Panel number="3" title="Paper call" right={`${duration} min`}>
+        <div className="t-row t-row-top"><span className="k">leverage <span className="d">[[ ]]</span></span><span className="w num">{leverage}×</span></div><input className="t-range" type="range" min="1" max="30" step="1" value={leverage} aria-label="Leverage" onChange={event => setLeverage(Number(event.target.value))} /><div className="t-row t-row-flush d"><span>1×</span><span>30×</span></div><p className="t-note">Position exposure <span className="w">{amount(callMargin * leverage)}</span></p>
+        <div className="t-hr" /><label className="t-lbl" htmlFor="paper-margin">margin amount <span className="d">[1-3]</span></label><div className="t-fld"><span className="d">$</span><input id="paper-margin" type="number" inputMode="decimal" min="0.5" step="any" value={margin} onChange={event => setMargin(event.target.value)} /></div><div className="t-chips paper-presets">{[['10%', .1], ['50%', .5], ['max', 1]].map(([label, share], index) => <button type="button" className="t-opt" key={label} onClick={() => setMargin((paper.balance * share).toFixed(2))}>[{index + 1}] {label}</button>)}</div><p className="t-note">{amount(paper.balance)} available</p>
+        <div className="t-hr" /><div className="t-row t-row-top"><label className="k" htmlFor="paper-stop">stop loss <span className="d">[←/→]</span></label><span className="r num">{stop}%</span></div><input className="t-range" id="paper-stop" type="range" min="5" max="50" step="5" value={stop} onChange={event => setStop(Number(event.target.value))} /><div className="t-row t-row-flush d"><span>5% of margin</span><span>50% of margin</span></div>
+        <div className="t-row paper-take-row"><label className="k" htmlFor="paper-take">take profit <span className="d">[↑/↓]</span></label><span className="g num">{take}%</span></div><input className="t-range" id="paper-take" type="range" min="5" max="100" step="5" value={take} onChange={event => setTake(Number(event.target.value))} /><div className="t-row t-row-flush d"><span>5% of margin</span><span>100% of margin</span></div>
+        <div className="paper-outcomes"><div><span>worst case loss</span><strong className="r">{amount(callMargin * stop / 100)}</strong><small>@ {(stop / leverage).toFixed(2)}% price move</small></div><div><span>take profit after fee</span><strong className="g">{amount(callMargin * take / 100 * .9)}</strong><small>@ {(take / leverage).toFixed(2)}% price move</small></div></div>
+        <div className="paper-facts"><div><span>settles in</span><b>{duration}:00</b></div><div><span>settlement</span><b>sampled mark</b></div><div><span>paper fee</span><b>10% of profit</b></div></div>
+        <div className="paper-call-buttons"><button type="button" className="paper-call-button up" disabled={!canCall} onClick={() => open('up')}>[u] ↑ WILL GO UP<small>higher in {duration} mins</small></button><button type="button" className="paper-call-button down" disabled={!canCall} onClick={() => open('down')}>[d] ↓ WILL GO DOWN<small>lower in {duration} mins</small></button></div>
+        {error && <p className="t-note r" role="alert">{error}</p>}
+        <p className="t-note"><span className={freshQuote(quote, now) ? 'g' : 'y'}>●</span> {freshQuote(quote, now) ? 'live' : market.error ? 'unavailable' : 'waiting for'} mark price <span className="w num">{price(quote?.price)}</span> · Hyperliquid</p>
+      </Panel></div>
+    </div>}
+  </div>;
 }

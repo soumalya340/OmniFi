@@ -6,7 +6,7 @@ import { renderToString } from 'react-dom/server';
 import { createServer } from 'vite';
 import { createServer as createHttpServer } from 'node:http';
 
-test('OmniFi renders the calculator, strategy flow and watchlist through Vite', async () => {
+test('OmniFi renders the calculator, paper calls and watchlist through Vite', async () => {
   const originalStorage = globalThis.localStorage;
   const originalLocation = globalThis.location;
   let saved = { priceMode: 'manual' };
@@ -41,20 +41,24 @@ test('OmniFi renders the calculator, strategy flow and watchlist through Vite', 
     assert.doesNotMatch(html, /Leverage presets/);
     assert.match(html, /href="#strategies"/);
     globalThis.location.hash = '#strategies';
-    const tokens = renderApp();
-    assert.match(tokens, /Pick a token/);
-    assert.equal(tokens.match(/href="#strategies\/[A-Z]+\/perps"/g).length, 6);
-    assert.match(tokens, /funding 1h/);
-    assert.doesNotMatch(tokens, /Spot|txns 24h|\/spot"/);
-    globalThis.location.hash = '#strategies/SOL/spot';
-    assert.match(renderApp(), /Pick a token/);
-    globalThis.location.hash = '#strategies/SOL/perps/bollinger/15m';
+    const tokens = renderApp().replaceAll('<!-- -->', '');
+    assert.match(tokens, /Assets/);
+    assert.match(tokens, /enter arena/);
+    for (const asset of ['SOL', 'SUI', 'ETH', 'BTC', 'HYPE', 'ZEC']) assert.ok(tokens.includes(` ${asset}</td>`));
+    assert.match(tokens, /5 min/);
+    assert.match(tokens, /15 min/);
+    globalThis.location.hash = '#strategies/SOL';
     const result = renderApp().replaceAll('<!-- -->', '');
     assert.match(result, /paper trade/);
-    assert.match(result, /href="#strategies"/);
-    assert.match(result, /aria-checked="true"[^>]*>.*?Bollinger 20/);
-    for (const label of ['5 min', '15 min', '30 min', '1 hour', '24 hours']) assert.match(result, new RegExp(label));
-    assert.match(result, /Loading 15 min SOL candles/);
+    assert.match(result, /BINANCE%3ASOLUSDT/);
+    assert.match(result, /TradingView/);
+    assert.match(result, /Hyperliquid candles/);
+    assert.match(result, /Paper call/);
+    assert.match(result, /WILL GO UP/);
+    assert.match(result, /WILL GO DOWN/);
+    assert.match(result, /Strategy · SOL/);
+    assert.match(result, /coming soon/);
+    assert.doesNotMatch(result, /Bollinger 20|run strategy|Strategy session/);
     assert.match(result, /aria-label="Leverage"/);
     assert.equal(result.match(/<nav[^]*?<\/nav>/)[0].match(/<a /g).length, 4);
     assert.match(result, /href="#lp-toolkit"[^>]*><b>\[L\]<\/b> LP Toolkit/);

@@ -274,7 +274,7 @@ function App() {
         </Panel>
         <Panel title={<h2><K>g</K> Go</h2>}>
           <div className="t-go">
-            <a href="#strategies"><K>P</K> paper trade a strategy ↗</a>
+            <a href="#strategies"><K>P</K> make a paper call ↗</a>
             <button type="button" className="t-link" onClick={share}><K>c</K> {copied ? 'link copied' : 'copy trade link'}</button>
             <a href={fullChart} target="_blank" rel="noopener noreferrer"><K>o</K> open full chart ↗</a>
           </div>
@@ -479,6 +479,7 @@ function App() {
           <div><span className="k">j / k</span> move funding row</div><div><span className="k">A</span> all contracts</div>
           <div><span className="k">a</span> advanced controls</div><div><span className="k">1–8</span> jump to panel</div>
           <div><span className="k">w</span> wallet</div><div><span className="k">T</span> theme</div>
+          <div><span className="k">paper:</span> Enter arena · u/d call</div><div><span className="k">paper:</span> m market · x close</div>
           <div><span className="k">?</span> this help</div>
         </div>
       </div>

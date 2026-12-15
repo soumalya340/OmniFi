@@ -1,0 +1,50 @@
+export const PAPER_START_BALANCE = 10_000;
+export const PAPER_FEE_RATE = 0.10;
+export const PAPER_STORAGE_KEY = 'omnifi-paper-calls-v1';
+
+export function freshQuote(quote, now = Date.now()) {
+  return Number.isFinite(quote?.price) && quote.price > 0 && Number.isFinite(quote.receivedAt)
+    && now >= quote.receivedAt && now - quote.receivedAt < 60_000;
+}
+
+export function paperGross(call, price) {
+  if (!(price > 0) || !(call.entry > 0)) return null;
+  const direction = call.direction === 'up' ? 1 : -1;
+  const gross = call.margin * call.leverage * direction * (price / call.entry - 1);
+  return Math.max(-call.margin * call.stop / 100, Math.min(call.margin * call.take / 100, gross));
+}
+
+export function paperNet(call, price) {
+  const gross = paperGross(call, price);
+  return gross === null ? null : gross > 0 ? gross * (1 - PAPER_FEE_RATE) : gross;
+}
+
+export function openPaperCall(state, settings, quote, now = Date.now()) {
+  const { asset, direction, margin, leverage, stop, take, duration } = settings;
+  if (!freshQuote(quote, now) || !['up', 'down'].includes(direction)
+    || !Number.isFinite(margin) || margin < 0.5 || margin > state.balance
+    || !Number.isInteger(leverage) || leverage < 1 || leverage > 30
+    || stop < 5 || stop > 50 || take < 5 || take > 100 || ![5, 15].includes(duration)) return state;
+  const call = { id: `${now}-${Math.random().toString(36).slice(2, 8)}`, asset, direction, margin, leverage, stop, take,
+    entry: quote.price, openedAt: now, expiresAt: now + duration * 60_000, status: 'open' };
+  return { balance: state.balance - margin, calls: [call, ...state.calls].slice(0, 100) };
+}
+
+export function settlePaperCalls(state, quotes, now = Date.now(), manualId = null) {
+  let balance = state.balance;
+  let changed = false;
+  const calls = state.calls.map(call => {
+    if (call.status !== 'open') return call;
+    const quote = quotes[call.asset];
+    if (!freshQuote(quote, now) || quote.receivedAt < call.openedAt) return call;
+    const gross = paperGross(call, quote.price);
+    const reason = manualId === call.id ? 'closed early' : gross <= -call.margin * call.stop / 100 + 1e-9 ? 'stop loss'
+      : gross >= call.margin * call.take / 100 - 1e-9 ? 'take profit' : now >= call.expiresAt ? 'timer' : null;
+    if (!reason) return call;
+    const pnl = paperNet(call, quote.price);
+    balance += call.margin + pnl;
+    changed = true;
+    return { ...call, status: 'settled', exit: quote.price, settledAt: now, pnl, reason };
+  });
+  return changed ? { balance, calls } : state;
+}

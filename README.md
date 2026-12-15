@@ -1,6 +1,6 @@
 # OmniFi
 
-OmniFi is a React and Vite app for exploring leveraged crypto positions. Use **Risk Calc** to test a linear, USDC-margined perpetual position, **Strategies** to paper trade a rule on Perps, **LP Toolkit** to find the DEXes that list a pair, or **Watchlist** to compare up to four pools side by side. All of them work without a wallet. OmniFi places no real orders and moves no funds.
+OmniFi is a React and Vite app for exploring leveraged crypto positions. Use **Risk Calc** to test a linear, USDC-margined perpetual position, **Paper trade** to make timed virtual calls, **LP Toolkit** to find the DEXes that list a pair, or **Watchlist** to compare up to four pools side by side. All of them work without a wallet. OmniFi places no real orders and moves no funds.
 
 Use the terminal navigation at the top to switch views. Risk Calc opens by default. The URL fragments `#risk-calc`, `#strategies`, `#lp-toolkit` and `#watchlist` open each view directly. Press `?` for keyboard shortcuts and `T` to switch between monochrome and violet themes.
 
@@ -59,16 +59,17 @@ The panel requests [CoinGecko derivatives tickers](https://docs.coingecko.com/re
 
 OmniFi saves trade inputs in browser local storage. **Copy trade link** includes the setup and any explicitly selected scenario price in the URL. Anyone with the link can read those values. Live fields fetch new quotes when the link opens. Use manual prices to share a reproducible example.
 
-## Strategies
+## Paper trade
 
-Open **Strategies** from the menu or Risk Calc's **Paper trade a strategy** button.
+Open **Paper trade** from the navigation or Risk Calc's **Make a paper call** link.
 
-1. **Pick a token.** The perps table shows each Hyperliquid market's mark price, 24-hour change, hourly funding, open interest, volume and maximum leverage, refreshed every 30 seconds. Search by name or symbol and click a column header to sort.
-2. **Paper trade.** Pick SMA 15/50, SMA 50/100, EMA 50/100, Bollinger 20 or CRT, a candle timeframe (**5 min**, **15 min**, **30 min**, **1 hour** or **24 hours**) and 2×, 3×, 5× or 10× leverage.
+1. **Pick an asset and duration.** The lobby shows six Hyperliquid perpetual markets. Choose a 5 or 15 minute call.
+2. **Make a call.** Set margin, leverage, stop loss and take profit, then choose up or down. The starting virtual balance is $10,000 and calls reserve margin until settled.
+3. **Review calls.** Open calls settle at the first fresh sampled mark quote after the timer, or sooner when a sampled quote reaches the stop loss or take profit. You can close a call early. Positive P&L has a 10% paper fee; losses do not. Balances and calls are stored in this browser's local storage.
 
-Each run replays the last 500 closed Binance USDT candles at the chosen timeframe with $10,000 in virtual funds. The first 100 candles warm up the indicators. The page shows the ending paper balance, whether the rule is long or flat as of the latest closed candle, the return against buying and holding, max drawdown and every paper trade. Each entry reinvests the full balance at a candle close, and any open trade settles at the final close. Fees, slippage and funding are excluded. Binance spot candles stand in for perp prices: if a later candle low reaches Risk Calc's estimated liquidation price, the run ends with a full loss of margin.
+Prices refresh about every 15 seconds. Fast price moves between samples can be missed, and an expired call waits for a fresh quote if the feed is unavailable. Each asset opens with a TradingView chart of its Binance USDT spot market; the chart can be switched to Hyperliquid trade candles. Calls use Hyperliquid mark quotes, so chart and settlement prices can differ. This is a virtual exercise with no exchange execution. **Strategy automation is coming soon.**
 
-URLs follow the flow: `#strategies/SOL/perps/bollinger/15m` opens a specific setup.
+`#strategies` opens the asset lobby; `#strategies/SOL` opens the SOL arena.
 
 ## Watchlist
 

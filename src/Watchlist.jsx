@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MAX_POOLS, NETWORKS, parsePoolInput, poolKey, useWatchlist } from './watchlist.js';
+import WatchlistSim from './WatchlistSim.jsx';
 
 const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 });
 const usd = n => Number.isFinite(n) ? compact.format(n) : '—';
@@ -198,5 +199,7 @@ export default function Watchlist() {
       <div className="wl-legend">{loaded.map(pool => <span key={poolKey(pool)}><span className="wl-swatch" style={{ background: SLOT_COLORS[pool.slot] }} aria-hidden="true" />{pool.name} <span className="d">{pool.dex}</span></span>)}</div>
       <VolumeChart pools={loaded} />
     </section>}
+
+    {loaded.length > 0 && <WatchlistSim pools={loaded} colors={SLOT_COLORS} />}
   </div>;
 }
