@@ -8,6 +8,7 @@ import { watchlistResponse } from './server/watchlist.js';
 import { solanaSlotResponse } from './server/solana.js';
 import { poolHistoryResponse } from './server/poolHistory.js';
 import { paperTradesResponse } from './server/paperTrades.js';
+import { roundsResponse } from './server/rounds.js';
 
 export default defineConfig(({ mode }) => {
   return {
@@ -15,7 +16,7 @@ export default defineConfig(({ mode }) => {
   plugins: [tailwindcss(), {
     name: 'local-market-api',
     configureServer(server) {
-      const env = loadEnv(mode, process.cwd(), ['COINGECKO_', 'SOLANA_MAINNET_RPC_URL', 'DATABASE_URL']);
+      const env = loadEnv(mode, process.cwd(), ['COINGECKO_', 'JUPITER_', 'SOLANA_MAINNET_RPC_URL', 'DATABASE_URL']);
       server.middlewares.use(async (request, response, next) => {
         const path = request.url?.split('?')[0];
         if (path === '/api/paper-trades') {
@@ -32,7 +33,7 @@ export default defineConfig(({ mode }) => {
           response.end(await result.text());
           return;
         }
-        const handler = path === '/api/pool-history' ? poolHistoryResponse : path === '/api/solana-slot' ? solanaSlotResponse : path === '/api/watchlist' ? watchlistResponse : path === '/api/move-note' ? moveNoteResponse : path === '/api/perps' ? perpsResponse : path === '/api/lp-toolkit' ? lpToolkitResponse : null;
+        const handler = path === '/api/pool-history' ? poolHistoryResponse : path === '/api/solana-slot' ? solanaSlotResponse : path === '/api/watchlist' ? watchlistResponse : path === '/api/move-note' ? moveNoteResponse : path === '/api/perps' ? perpsResponse : path === '/api/lp-toolkit' ? lpToolkitResponse : path === '/api/rounds' ? roundsResponse : null;
         if (!handler) return next();
         const result = await handler(request.url, env);
         response.writeHead(result.status, Object.fromEntries(result.headers));
