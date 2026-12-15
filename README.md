@@ -2,7 +2,7 @@
 
 OmniFi is a React and Vite app for exploring leveraged crypto positions. Use **Risk Calc** to test a linear, USDC-margined perpetual position, **Strategies** to paper trade a rule on Perps, or **LP management** to plan a concentrated-liquidity position. All three work without a wallet. OmniFi places no real orders and moves no funds.
 
-Open the menu in the upper left to switch views. Risk Calc opens by default. The URL fragments `#risk-calc`, `#strategies` and `#lp` open each view directly.
+Use the terminal navigation at the top to switch views. Risk Calc opens by default. The URL fragments `#risk-calc`, `#strategies`, `#lp-toolkit` and `#lp` open each view directly. Press `?` for keyboard shortcuts and `T` to switch between monochrome and violet themes.
 
 ## Risk Calc
 

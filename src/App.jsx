@@ -165,14 +165,15 @@ function PriceLadder({ trade, scenarioPrice, scenarioTone }) {
 }
 
 const views = { 'risk-calc': 'Risk Calc', strategies: 'Strategies', lp: 'LP management', 'lp-toolkit': 'LP Toolkit' };
+const networkName = /devnet/i.test(import.meta.env.VITE_SOLANA_RPC_URL || 'devnet') ? 'Solana Devnet' : /testnet/i.test(import.meta.env.VITE_SOLANA_RPC_URL || '') ? 'Solana Testnet' : 'Solana Mainnet';
 
 function App() {
   const [inputs, setInputs] = useState(readInitial);
   const [hash, setHash] = useState(() => location.hash);
   const [route, ...path] = hash.slice(1).split('/');
   const view = Object.hasOwn(views, route) ? route : 'risk-calc';
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [theme] = useState(() => { try { return localStorage.getItem('omnifi-theme') || 'dark'; } catch { return 'dark'; } });
+  const [theme, setTheme] = useState(() => { try { return localStorage.getItem('omnifi-terminal-theme') || 'mono'; } catch { return 'mono'; } });
+  const [helpOpen, setHelpOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [scenario, setScenario] = useState(() => new URLSearchParams(location.search).get('scenario'));
   const [activeTab, setActiveTab] = useState('overview');
@@ -182,26 +183,35 @@ function App() {
   const { trade, errors } = useMemo(() => calculateTrade(effectiveInputs), [effectiveInputs]);
   const comparisons = useMemo(() => trade ? compareLeverages(effectiveInputs) : [], [effectiveInputs, trade]);
 
-  useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('omnifi-theme', theme); } catch {} }, [theme]);
+  useEffect(() => { document.documentElement.dataset.theme = `terminal-${theme}`; try { localStorage.setItem('omnifi-terminal-theme', theme); } catch {} }, [theme]);
   useEffect(() => { document.title = `${views[view]} | OmniFi`; }, [view]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(inputs)); } catch {} }, [inputs]);
   useEffect(() => {
-    const syncView = () => { setHash(location.hash); setMenuOpen(false); };
+    const syncView = () => { setHash(location.hash); };
     window.addEventListener('hashchange', syncView);
     window.addEventListener('popstate', syncView);
     return () => { window.removeEventListener('hashchange', syncView); window.removeEventListener('popstate', syncView); };
   }, []);
   useEffect(() => {
-    if (!menuOpen) return;
-    const closeOnEscape = event => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-        document.getElementById('ofi-menu-btn')?.focus();
-      }
+    const onKey = event => {
+      if (event.key === 'Escape') { setHelpOpen(false); document.activeElement?.blur?.(); return; }
+      if (event.altKey || event.ctrlKey || event.metaKey || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName) || event.target.isContentEditable) return;
+      const key = event.key;
+      if (key === '?') { setHelpOpen(open => !open); return; }
+      if (key === 'T') { setTheme(current => current === 'mono' ? 'violet' : 'mono'); return; }
+      const routes = { r: 'risk-calc', p: 'strategies', l: 'lp-toolkit' };
+      if (routes[key.toLowerCase()]) { location.hash = routes[key.toLowerCase()]; return; }
+      if (view !== 'risk-calc') return;
+      if (key === '/') { event.preventDefault(); document.getElementById('symbol')?.focus(); }
+      if (key === 'c') share();
+      if (key === '+' || key === '=') update('leverage', String(Math.min(MAX_LEVERAGE, Number(inputs.leverage) + 1)));
+      if (key === '-') update('leverage', String(Math.max(1, Number(inputs.leverage) - 1)));
+      if (key === '0' && trade) setScenario(editablePrice(trade.entry));
+      if ((key === 'ArrowLeft' || key === 'ArrowRight') && trade) { event.preventDefault(); setScenario(editablePrice(Math.max(0.0000000001, (scenarioValue || trade.entry) + trade.entry * (key === 'ArrowRight' ? 0.01 : -0.01)))); }
     };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [menuOpen]);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
 
   const update = (name, value) => setInputs(previous => ({ ...previous, [name]: value }));
   const share = async () => {
@@ -228,33 +238,29 @@ function App() {
   const feedLabel = { live: 'Live', stale: 'Stale', unavailable: 'No quote', invalid: 'No quote', reconnecting: 'Reconnecting' }[livePrice.status] || 'Connecting';
 
   return <div className="app-shell">
-    <header className="topbar"><div className="topbar-inner">
-      <div className="ofi-left">
-        <button type="button" className="ofi-icon-btn" id="ofi-menu-btn" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="ofi-menu" onClick={() => setMenuOpen(open => !open)}>
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-            <line className="ofi-bar top" x1="3" y1="5" x2="17" y2="5" />
-            <line className="ofi-bar mid" x1="3" y1="10" x2="17" y2="10" />
-            <line className="ofi-bar bot" x1="3" y1="15" x2="17" y2="15" />
-          </svg>
-        </button>
-        <div className="brand"><span className="brand-mark"><Activity size={18} strokeWidth={1.75} aria-hidden="true" /></span><span>OmniFi<span className="brand-slash"> / </span><span className="brand-sub">{views[view]}</span></span></div>
+    <header className="topbar">
+      <nav className="terminal-nav" aria-label="Main menu">
+        <a href="#risk-calc" aria-current={view === 'risk-calc' ? 'page' : undefined}><b>[R]</b> Risk Calc</a>
+        <a href="#strategies" aria-current={view === 'strategies' ? 'page' : undefined}><b>[P]</b> Paper trade</a>
+        <a href="#lp-toolkit" aria-current={view === 'lp-toolkit' ? 'page' : undefined}><b>[L]</b> LP Toolkit</a>
+        <a href="#lp" aria-current={view === 'lp' ? 'page' : undefined}><b>[M]</b> LP management</a>
+        <button type="button" onClick={() => setTheme(current => current === 'mono' ? 'violet' : 'mono')}><b>[T]</b> theme</button>
+        <button type="button" onClick={() => setHelpOpen(true)}><b>[?]</b> help</button>
+      </nav>
+      <div className="topbar-inner">
+        <div className="ofi-left"><div className="brand"><span className="brand-mark"><Activity size={28} strokeWidth={1.5} aria-hidden="true" /></span><span className="brand-name">OMNIFI</span><span className="brand-tag">perp planner · {views[view].toLowerCase()}</span></div></div>
+        <div className="terminal-connection"><span><b>[C]</b> <i aria-hidden="true" /> {networkName}</span><WalletButton /></div>
       </div>
-      <WalletButton />
-    </div></header>
-    <div className="ofi-scrim" id="ofi-scrim" hidden={!menuOpen} aria-hidden="true" onClick={() => setMenuOpen(false)} />
-    <nav className={`ofi-menu${menuOpen ? ' open' : ''}`} id="ofi-menu" aria-label="Main menu" aria-hidden={!menuOpen} inert={!menuOpen}>
-      {Object.entries(views).map(([key, name]) =>
-        <a key={key} href={`#${key}`} aria-current={view === key ? 'page' : undefined}
-          onClick={() => { setMenuOpen(false); window.scrollTo(0, 0); }}>{name}</a>)}
-    </nav>
+    </header>
 
     <main className="main-content">
       {view === 'strategies' ? <Strategies path={path} /> : view === 'lp' ? <Lp path={path} /> : view === 'lp-toolkit' ? <LpToolkit /> : <>
-      <section className="hero flex flex-wrap items-center justify-between gap-4" id="risk-calc"><div><h1>Plan your perp position</h1><p>Set your trade, move the price, and see how your margin changes</p></div>
-        <a className={buttonVariants({ variant: 'outline', size: 'lg' })} href="#strategies">Paper trade a strategy <ArrowUpRight data-icon="inline-end" /></a>
-      </section>
+      <div className="terminal-intro" id="risk-calc">
+        <section className="panel terminal-status"><h2><b>[W]</b> Wallet</h2><p>Connect a Solana wallet above.</p><p><b>Status</b> Ready. <span>Planning tool, estimates only, no orders placed.</span></p></section>
+        <section className="panel terminal-go"><h2><b>[g]</b> Go</h2><div><a href="#strategies">[P] paper trade a strategy ↗</a><button type="button" onClick={share}>[c] {copied ? 'link copied' : 'copy trade link'}</button><a href="#lp-toolkit">[L] explore pools ↗</a></div></section>
+      </div>
 
-      <TradingViewChart asset={inputs.symbol} source={inputs.priceSource} theme={theme} onSourceChange={value => update('priceSource', value)} />
+      <TradingViewChart asset={inputs.symbol} source={inputs.priceSource} theme="dark" onSourceChange={value => update('priceSource', value)} />
 
       <div className="workspace-grid">
         <section className="panel ticket-panel" aria-labelledby="ticket-title">
@@ -385,8 +391,9 @@ function App() {
         <div className="lower-grid"><section className="panel inverse-panel"><h2>Target a liquidation price</h2><p>Find the leverage that produces an estimated liquidation level at your chosen price.</p><div className="inverse-body"><Field label="Desired liquidation price" name="desiredLiquidation" value={inputs.desiredLiquidation} onChange={update} suffix="USDC" error={errors.desiredLiquidation} min="0" /><div className="inverse-answer"><span>Estimated leverage</span><strong>{trade.requiredLeverage ? `${Math.floor(trade.requiredLeverage)}×` : '—'}</strong><small>{trade.requiredLeverage ? `Rounded down, ${money(trade.margin)} margin` : 'Choose a price on the liquidation side of entry within 1–250×.'}</small></div></div></section><section className="panel notes-panel"><h2>How it works</h2><div className="formula-list"><div><p><b>Position</b> = margin × leverage. Quantity = position ÷ entry price.</p></div><div><p><b>P&L</b> = direction × (scenario price − entry price) × quantity. Trading costs are excluded.</p></div><div><p><b>Liquidation</b> assumes isolated margin and 0.5% maintenance. Exchange rules can differ.</p></div></div><div className="source-links"><a href="https://www.binance.com/en/support/faq/detail/3a55a23768cb416fb404f06ffedde4b2" target="_blank" rel="noreferrer">P&L reference <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" /></a><a href="https://www.bybit.com/en/help-center/article/UTA-Trading-Rules-Liquidation-Process" target="_blank" rel="noreferrer">Liquidation reference <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" /></a></div></section></div>
       </>}
       </>}
-      <footer className="footer"><span>OmniFi / {views[view]}</span><span>Planning tool, estimates only, no orders placed</span></footer>
+      <footer className="footer"><span><b>[R]</b> risk calc</span><span><b>[P]</b> paper trade</span><span><b>[L]</b> LP toolkit</span><span><b>[T]</b> theme</span><span><b>[?]</b> help</span><span className="footer-end">OmniFi · estimates only</span></footer>
     </main>
+    {helpOpen && <div className="terminal-help-backdrop" onClick={() => setHelpOpen(false)}><div className="panel terminal-help" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={event => event.stopPropagation()}><h2>[?] Keyboard shortcuts</h2><button className="terminal-help-close" type="button" onClick={() => setHelpOpen(false)} aria-label="Close help">×</button><div><span>R / P / L</span> switch page<br/><span>T</span> switch theme<br/><span>?</span> open help<br/><span>/</span> focus asset<br/><span>+ / −</span> leverage<br/><span>← / →</span> scenario ±1%<br/><span>0</span> reset scenario<br/><span>c</span> copy trade link<br/><span>Esc</span> close help</div></div></div>}
   </div>;
 }
 

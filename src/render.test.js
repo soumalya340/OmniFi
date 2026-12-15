@@ -56,8 +56,8 @@ test('OmniFi renders the calculator, strategy flow and LP management through Vit
     assert.match(result, /Loading 15 min SOL candles/);
     assert.match(result, /aria-label="Leverage"/);
     assert.equal(result.match(/<nav[^]*?<\/nav>/)[0].match(/<a /g).length, 4);
-    assert.match(result, /href="#lp-toolkit"[^>]*>LP Toolkit/);
-    assert.match(result, /href="#lp"[^>]*>LP management/);
+    assert.match(result, /href="#lp-toolkit"[^>]*><b>\[L\]<\/b> LP Toolkit/);
+    assert.match(result, /href="#lp"[^>]*><b>\[M\]<\/b> LP management/);
     globalThis.location.hash = '#lp';
     const pools = renderApp().replaceAll('<!-- -->', '');
     assert.match(pools, /<h1>LP management/);
