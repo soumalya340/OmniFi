@@ -105,7 +105,8 @@ Copy `.env.example` to `.env` and set the variables you need. Restart Vite after
 | --- | --- |
 | `COINGECKO_API_KEY` | Server-side CoinGecko Pro key. Also accepts `COINGECKO_PRO_API_KEY`. |
 | `COINGECKO_DEMO_API_KEY` | Server-side Demo key as an alternative to Pro |
-| `VITE_SOLANA_RPC_URL` | Browser-visible Solana RPC endpoint. Defaults to `https://api.devnet.solana.com`. |
+| `SOLANA_MAINNET_RPC_URL` | Optional server-side mainnet RPC for the header's slot and latency reading. Defaults to `https://api.mainnet-beta.solana.com`, which only accepts server requests. |
+| `VITE_SOLANA_RPC_URL` | Browser-visible Solana mainnet RPC endpoint. Defaults to `https://api.mainnet-beta.solana.com`. OmniFi runs on mainnet only, so a devnet or testnet URL is ignored. |
 
 Keep CoinGecko keys on the server. Never give them a `VITE_` prefix or include them in client code.
 

@@ -161,7 +161,7 @@ function MarginBar({ margin, pnl, liquidated }) {
 }
 
 const views = { 'risk-calc': 'Risk Calc', strategies: 'Paper trade', 'lp-toolkit': 'LP Toolkit', watchlist: 'Watchlist' };
-const networkName = /devnet/i.test(import.meta.env.VITE_SOLANA_RPC_URL || 'devnet') ? 'Solana Devnet' : /testnet/i.test(import.meta.env.VITE_SOLANA_RPC_URL || '') ? 'Solana Testnet' : 'Solana Mainnet';
+const networkName = 'Solana Mainnet';
 
 function App() {
   const [inputs, setInputs] = useState(readInitial);

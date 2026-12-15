@@ -58,6 +58,8 @@ test('OmniFi renders the calculator, strategy flow and watchlist through Vite', 
     assert.match(result, /aria-label="Leverage"/);
     assert.equal(result.match(/<nav[^]*?<\/nav>/)[0].match(/<a /g).length, 4);
     assert.match(result, /href="#lp-toolkit"[^>]*><b>\[L\]<\/b> LP Toolkit/);
+    assert.match(result, /Solana Mainnet/);
+    assert.doesNotMatch(result, /Devnet|Testnet/);
     assert.match(result, /href="#watchlist"[^>]*><b>\[W\]<\/b> Watchlist/);
     assert.doesNotMatch(result, /LP management|href="#lp"/);
     globalThis.location.hash = '#watchlist';

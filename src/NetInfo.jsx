@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
-import { useConnection } from '@solana/wallet-adapter-react';
 
-// Polls the RPC for the current slot; the round trip doubles as the latency reading.
+// Polls the app server for the Solana mainnet slot (the public mainnet RPC blocks browsers).
+// The round trip doubles as the latency reading.
 export function useNetwork() {
-  const { connection } = useConnection();
   const [state, setState] = useState({ slot: null, latency: null, error: false });
   useEffect(() => {
-    if (!connection) return;
     let active = true, timer;
     const poll = async () => {
       const started = performance.now();
       try {
-        const slot = await connection.getSlot();
-        if (active) setState({ slot, latency: Math.round(performance.now() - started), error: false });
+        const response = await fetch('/api/solana-slot', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+        const body = await response.json();
+        if (!response.ok || !Number.isSafeInteger(body.slot)) throw new Error(body.error);
+        if (active) setState({ slot: body.slot, latency: Math.round(performance.now() - started), error: false });
       } catch {
         if (active) setState(previous => ({ ...previous, error: true }));
       }
@@ -20,7 +20,7 @@ export function useNetwork() {
     };
     poll();
     return () => { active = false; clearTimeout(timer); };
-  }, [connection]);
+  }, []);
   return state;
 }
 
