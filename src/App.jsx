@@ -8,6 +8,7 @@ import PerpMarkets from './PerpMarkets.jsx';
 import MoveNote from './MoveNote.jsx';
 import Strategies from './Strategies.jsx';
 import Watchlist from './Watchlist.jsx';
+import { useWatchlist } from './watchlist.js';
 import LpToolkit from './LpToolkit.jsx';
 import WalletButton, { shortAddress } from './WalletButton.jsx';
 import Wordmark from './Wordmark.jsx';
@@ -167,6 +168,7 @@ function App() {
   const [hash, setHash] = useState(() => location.hash);
   const [route, ...path] = hash.slice(1).split('/');
   const view = Object.hasOwn(views, route) ? route : 'risk-calc';
+  const watching = useWatchlist().list.length;
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem(THEME_KEY) || 'violet'; } catch { return 'violet'; } });
   const [helpOpen, setHelpOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -255,7 +257,7 @@ function App() {
         <a href="#risk-calc" aria-current={view === 'risk-calc' ? 'page' : undefined}><b>[R]</b> Risk Calc</a>
         <a href="#strategies" aria-current={view === 'strategies' ? 'page' : undefined}><b>[P]</b> Paper trade</a>
         <a href="#lp-toolkit" aria-current={view === 'lp-toolkit' ? 'page' : undefined}><b>[L]</b> LP Toolkit</a>
-        <a href="#watchlist" aria-current={view === 'watchlist' ? 'page' : undefined}><b>[W]</b> Watchlist</a>
+        <a href="#watchlist" aria-current={view === 'watchlist' ? 'page' : undefined}><b>[W]</b> Watchlist{watching > 0 && <span className="t-nav-count" aria-label={`, ${watching} ${watching === 1 ? 'pool' : 'pools'} watched`}>[{watching}]</span>}</a>
         <button type="button" onClick={() => setTheme(current => current === 'mono' ? 'violet' : 'mono')}><b>[T]</b> theme</button>
         <button type="button" onClick={() => setHelpOpen(true)}><b>[?]</b> help</button>
       </nav>

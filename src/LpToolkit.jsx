@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ArrowLeftRight, ArrowUpRight } from 'lucide-react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { ArrowLeftRight, ArrowUpRight, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MAX_POOLS, poolKey, useWatchlist } from './watchlist.js';
@@ -8,6 +8,41 @@ const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'U
 const usd = n => Number.isFinite(n) ? compact.format(n) : '—';
 
 const QUICK = ['SOL', 'USDC', 'USDT', 'ETH', 'WBTC', 'JUP', 'BONK'];
+
+// The pair and its results live outside the page, so they survive page switches and reloads
+// until Reset. A search still running when you leave finishes and is kept.
+const STORAGE_KEY = 'omnifi-lp-toolkit';
+const INITIAL = { first: 'SOL', second: 'USDC', result: { status: 'idle' } };
+const listeners = new Set();
+let saved = INITIAL;
+let loaded = false;
+
+function read() {
+  if (loaded || typeof localStorage === 'undefined') return saved;
+  loaded = true;
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (stored && typeof stored.first === 'string' && typeof stored.second === 'string') {
+      // A search cut off by a reload is not resumed.
+      const result = stored.result?.status === 'done' || stored.result?.status === 'error' ? stored.result : { status: 'idle' };
+      saved = { first: stored.first, second: stored.second, result };
+    }
+  } catch {}
+  return saved;
+}
+
+function save(patch) {
+  read();
+  saved = patch === INITIAL ? INITIAL : { ...saved, ...patch };
+  try {
+    if (saved === INITIAL) localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+  } catch {}
+  listeners.forEach(listener => listener());
+}
+
+const subscribe = listener => { listeners.add(listener); return () => listeners.delete(listener); };
+let searchId = 0;
 
 // One token slot: type any name, symbol or address, or pick a common one.
 function TokenBox({ id, label, value, onChange, other }) {
@@ -26,12 +61,13 @@ function Glyphs({ pair }) {
 }
 
 // Placeholder in the shape of the results, so the wait reads as progress.
-function ResultsSkeleton({ pair }) {
-  const [seconds, setSeconds] = useState(0);
+function ResultsSkeleton({ pair, startedAt }) {
+  const elapsed = () => Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+  const [seconds, setSeconds] = useState(elapsed);
   useEffect(() => {
-    const timer = setInterval(() => setSeconds(s => s + 1), 1000);
+    const timer = setInterval(() => setSeconds(elapsed()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [startedAt]);
   const columns = ['w-28', 'w-16', 'w-10', 'w-20', 'w-24', 'w-20'];
   return <div className="toolkit-loading" aria-busy="true">
     <p className="market-empty toolkit-empty" role="status">Searching pools for {pair}. This can take up to a minute on the free data tier <span className="toolkit-elapsed num">· {seconds}s</span></p>
@@ -101,23 +137,27 @@ function Results({ state }) {
 }
 
 export default function LpToolkit() {
-  const [first, setFirst] = useState('SOL');
-  const [second, setSecond] = useState('USDC');
-  const [state, setState] = useState({ status: 'idle' });
+  const { first, second, result: state } = useSyncExternalStore(subscribe, read, () => INITIAL);
+  const setFirst = value => save({ first: value });
+  const setSecond = value => save({ second: value });
+  const dirty = first !== INITIAL.first || second !== INITIAL.second || state.status !== 'idle';
+  // Reset also drops a search still in flight, so its answer cannot reappear.
+  const reset = () => { searchId++; save(INITIAL); };
   const ready = first.trim() && second.trim() && first.trim().toLowerCase() !== second.trim().toLowerCase();
 
   const find = async event => {
     event.preventDefault();
     if (!ready) return;
     const pair = `${first.trim().replaceAll('/', ' ')} / ${second.trim().replaceAll('/', ' ')}`;
-    setState({ status: 'loading', pair });
+    const id = ++searchId;
+    save({ result: { status: 'loading', pair, startedAt: Date.now() } });
     try {
       const response = await fetch(`/api/lp-toolkit?pair=${encodeURIComponent(pair)}`, { signal: AbortSignal.timeout(60000) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || 'Pool search failed');
-      setState({ status: 'done', ...body });
+      if (id === searchId) save({ result: { status: 'done', ...body } });
     } catch (error) {
-      setState({ status: 'error', message: error.name === 'TimeoutError' ? 'The search took too long. The data provider may be rate limiting, try again in a minute' : error.message });
+      if (id === searchId) save({ result: { status: 'error', message: error.name === 'TimeoutError' ? 'The search took too long. The data provider may be rate limiting, try again in a minute' : error.message } });
     }
   };
 
@@ -132,9 +172,10 @@ export default function LpToolkit() {
         <button type="button" className="pair-swap" aria-label="Swap tokens" onClick={() => { setFirst(second); setSecond(first); }}><ArrowLeftRight size={16} strokeWidth={1.5} /></button>
         <TokenBox id="token-b" label="Token B" value={second} onChange={setSecond} other={first} />
         <Button type="submit" size="lg" className="pair-submit" disabled={state.status === 'loading' || !ready}>{state.status === 'loading' ? 'Searching' : 'Find DEXes'}</Button>
+        <Button type="button" variant="outline" size="lg" className="pair-reset" onClick={reset} disabled={!dirty} title="Clear the pair and results"><RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" /> Reset</Button>
       </form>
       {state.status === 'idle' && <p className="market-empty toolkit-empty">Pick a pair above, then select Find DEXes</p>}
-      {state.status === 'loading' && <ResultsSkeleton pair={state.pair} />}
+      {state.status === 'loading' && <ResultsSkeleton pair={state.pair} startedAt={state.startedAt ?? Date.now()} />}
       {state.status === 'error' && <p className="market-empty toolkit-empty" role="alert">{state.message}</p>}
       {state.status === 'done' && !state.pools.length && <p className="market-empty toolkit-empty">No pools found for {state.pair.join(' / ')}. Check the spelling or try the token address</p>}
       {state.status === 'done' && !!state.pools.length && <Results state={state} />}
