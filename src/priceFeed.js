@@ -4,7 +4,7 @@ export const PRICE_SOURCES = {
   coinbase: { name: 'Coinbase Exchange', quote: 'USD' },
 };
 
-// The pairs Risk Calc offers. Each has a Binance USDC and a Coinbase USD market.
+// The pairs Perp Planner offers. Each has a Binance USDC and a Coinbase USD market.
 export const RISK_ASSETS = ['SOL', 'HYPE', 'ZEC', 'BTC', 'ETH', 'SUI'];
 
 export function normalizeAsset(value) {

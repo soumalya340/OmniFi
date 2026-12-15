@@ -1,9 +1,9 @@
 import InfoButton from './InfoButton.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useWallet } from '@solana/wallet-adapter-react';
+import { useIdentity } from './identity.jsx';
 import { PERPS_URL, parsePerps } from './strategies.js';
 import { PAPER_START_BALANCE, PAPER_STORAGE_KEY, freshQuote, openPaperCall, paperNet, paperStats, settlePaperCalls } from './paperTrade.js';
-import { paperRequest, PaperWalletApprovalRequiredError } from './paperSync.js';
+import { paperRequest } from './paperSync.js';
 import { TOKENS } from './tokens.js';
 import { TradingViewEmbed } from './TradingViewChart.jsx';
 import { tradingViewChartUrl, tradingViewSymbol } from './tradingView.js';
@@ -29,13 +29,13 @@ function Panel({ number, title, info, aside, right, children, className = '' }) 
   </section>;
 }
 
-function readPaper(wallet) {
+function readPaper(owner) {
   try {
     const ownerKey = `${PAPER_STORAGE_KEY}-owner`;
-    let raw = localStorage.getItem(wallet ? `${PAPER_STORAGE_KEY}-${wallet}` : PAPER_STORAGE_KEY);
-    if (!raw && wallet && (!localStorage.getItem(ownerKey) || localStorage.getItem(ownerKey) === wallet)) {
+    let raw = localStorage.getItem(owner ? `${PAPER_STORAGE_KEY}-${owner}` : PAPER_STORAGE_KEY);
+    if (!raw && owner && (!localStorage.getItem(ownerKey) || localStorage.getItem(ownerKey) === owner)) {
       raw = localStorage.getItem(PAPER_STORAGE_KEY);
-      if (raw) localStorage.setItem(ownerKey, wallet);
+      if (raw) localStorage.setItem(ownerKey, owner);
     }
     const saved = JSON.parse(raw || 'null');
     if (saved && Number.isFinite(saved.balance) && saved.balance >= 0 && Array.isArray(saved.calls)) return saved;
@@ -144,9 +144,12 @@ function TradeHistory({ calls }) {
   </Panel>;
 }
 
-export default function Strategies({ path = [] }) {
-  const { publicKey, signMessage } = useWallet();
-  const wallet = publicKey?.toBase58();
+export default function Strategies({ path = [], plan }) {
+  const { configured, authenticated, id: userId, login, getToken } = useIdentity();
+  const owner = authenticated ? userId : '';
+  const tokenRef = useRef(getToken);
+  tokenRef.current = getToken;
+  const token = () => tokenRef.current();
   const routeAsset = ASSETS.find(item => item.id === path[0]);
   const history = path[0] === 'history';
   const [selected, setSelected] = useState('SOL');
@@ -155,15 +158,19 @@ export default function Strategies({ path = [] }) {
   const [duration, setDuration] = useState(5);
   const [frame, setFrame] = useState('1m');
   const [chartMode, setChartMode] = useState('tradingview');
-  const [leverage, setLeverage] = useState(1);
-  const [margin, setMargin] = useState('50');
+  // A plan handed over from Perp Planner (#strategies/SOL?side=short&lev=10&margin=490) pre-fills leverage and margin.
+  const planLeverage = Math.round(Number(plan?.get('lev')));
+  const planMargin = Number(plan?.get('margin'));
+  const planSide = plan?.get('side') === 'long' ? 'up' : plan?.get('side') === 'short' ? 'down' : null;
+  const [leverage, setLeverage] = useState(planLeverage >= 1 ? Math.min(30, planLeverage) : 1);
+  const [margin, setMargin] = useState(() => planMargin >= 0.5 ? String(Math.min(planMargin, readPaper().balance)) : '50');
   const [stop, setStop] = useState(15);
   const [take, setTake] = useState(30);
   const [paper, setPaper] = useState(readPaper);
   const [syncReady, setSyncReady] = useState(null);
   const [syncError, setSyncError] = useState('');
   const saveQueue = useRef(Promise.resolve());
-  const cloudLoadedWallet = useRef(null);
+  const cloudLoadedUser = useRef(null);
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now);
   const market = useMarket();
@@ -182,39 +189,35 @@ export default function Strategies({ path = [] }) {
     let active = true;
     setSyncReady(null);
     setSyncError('');
-    if (!wallet) { setPaper(readPaper()); setSyncReady('local'); return () => { active = false; }; }
-    if (!signMessage) { setSyncError('This wallet cannot sign messages, so trades are saved on this device only.'); setPaper(readPaper(wallet)); setSyncReady('local'); return () => { active = false; }; }
-    paperRequest('GET', publicKey, signMessage).then(data => {
+    if (!owner) { setPaper(readPaper()); setSyncReady('local'); return () => { active = false; }; }
+    paperRequest('GET', token).then(data => {
       if (!active) return;
-      cloudLoadedWallet.current = wallet;
-      setPaper(data.state || readPaper(wallet));
-      setSyncReady(wallet);
-    }).catch(error => { if (active) { setPaper(readPaper(wallet)); if (!(error instanceof PaperWalletApprovalRequiredError)) setSyncError(error.message); setSyncReady('local'); } });
+      cloudLoadedUser.current = owner;
+      setPaper(data.state || readPaper(owner));
+      setSyncReady(owner);
+    }).catch(error => { if (active) { setPaper(readPaper(owner)); setSyncError(error.message); setSyncReady('local'); } });
     return () => { active = false; };
-  }, [wallet, publicKey, signMessage]);
+  }, [owner]);
   useEffect(() => {
     if (!syncReady) return;
-    try { localStorage.setItem(wallet ? `${PAPER_STORAGE_KEY}-${wallet}` : PAPER_STORAGE_KEY, JSON.stringify(paper)); } catch { /* storage may be unavailable */ }
-    if (syncReady !== wallet || !signMessage) return;
+    try { localStorage.setItem(owner ? `${PAPER_STORAGE_KEY}-${owner}` : PAPER_STORAGE_KEY, JSON.stringify(paper)); } catch { /* storage may be unavailable */ }
+    if (syncReady !== owner) return;
     const timer = setTimeout(() => {
-      saveQueue.current = saveQueue.current.catch(() => {}).then(() => paperRequest('PUT', publicKey, signMessage, paper))
-        .then(() => setSyncError('')).catch(error => {
-          if (error instanceof PaperWalletApprovalRequiredError) setSyncReady('local');
-          else setSyncError(error.message);
-        });
+      saveQueue.current = saveQueue.current.catch(() => {}).then(() => paperRequest('PUT', token, paper))
+        .then(() => setSyncError('')).catch(error => setSyncError(error.message));
     }, 300);
     return () => clearTimeout(timer);
-  }, [paper, syncReady, wallet, publicKey, signMessage]);
+  }, [paper, syncReady, owner]);
   const syncNow = () => {
-    if (!wallet || !signMessage) return;
+    if (!owner) return;
     setSyncError('');
-    const resumed = cloudLoadedWallet.current === wallet;
-    paperRequest(resumed ? 'PUT' : 'GET', publicKey, signMessage, resumed ? paper : undefined, { interactive: true }).then(data => {
+    const resumed = cloudLoadedUser.current === owner;
+    paperRequest(resumed ? 'PUT' : 'GET', token, resumed ? paper : undefined).then(data => {
       if (!resumed) {
-        cloudLoadedWallet.current = wallet;
-        setPaper(data.state || readPaper(wallet));
+        cloudLoadedUser.current = owner;
+        setPaper(data.state || readPaper(owner));
       }
-      setSyncReady(wallet);
+      setSyncReady(owner);
     }).catch(error => setSyncError(error.message));
   };
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
@@ -256,9 +259,14 @@ export default function Strategies({ path = [] }) {
   });
 
   return <div className="paper-page">
-    <div className="paper-modes"><span className="y">paper trade</span><span className="d">· {history ? 'review your completed calls' : 'pick an asset, call it up or down'}</span><span className="paper-balance">available <strong>{amount(paper.balance)}</strong> USDC</span></div>
-    <div className="paper-record"><span className="g">{stats.wins} wins</span><span className="r">{stats.losses} losses</span><span className="d">{stats.draws} draws</span><span className={stats.netPnl >= 0 ? 'g' : 'r'}>net {signed(stats.netPnl)}</span><span className="d">· {wallet && syncReady === wallet ? 'saved to Neon' : 'saved on this device'}</span></div>
-    {wallet && signMessage && syncReady === 'local' && <button type="button" className="t-link" onClick={syncNow}>Sync paper trades to cloud</button>}
+    <div className="t-intro">
+      <h1>Paper trade</h1>
+      <p>Practice a price call with virtual money. Pick an asset, decide whether it will rise or fall, and set your amount and time. Review the result in your trade history; no real funds or orders are involved.</p>
+    </div>
+    <div className="paper-modes"><span className="w">paper trade</span><span className="d">· {history ? 'review your completed calls' : 'pick an asset, call it up or down'}</span><span className="paper-balance">available <strong>{amount(paper.balance)}</strong> USDC</span></div>
+    <div className="paper-record"><span className="g">{stats.wins} wins</span><span className="r">{stats.losses} losses</span><span className="d">{stats.draws} draws</span><span className={stats.netPnl >= 0 ? 'g' : 'r'}>net {signed(stats.netPnl)}</span><span className="d">· {owner && syncReady === owner ? 'saved to your account' : 'saved on this device'}</span></div>
+    {owner && syncReady === 'local' && <button type="button" className="t-link" onClick={syncNow}>Retry cloud sync</button>}
+    {!owner && configured && <button type="button" className="t-link" onClick={login}>Sign in to keep paper trades across devices</button>}
     {syncError && <p className="t-note r" role="status">{syncError}</p>}
     {!arena ? <>
       <nav className="paper-tabs" aria-label="Paper trade sections"><a href="#strategies" aria-current={!history ? 'page' : undefined}>Assets</a><a href="#strategies/history" aria-current={history ? 'page' : undefined}>History <span>{completedCount}</span></a></nav>
@@ -266,13 +274,13 @@ export default function Strategies({ path = [] }) {
       <Panel number="1" title="Assets" info="Pick the asset to call. Each asset keeps its own chart, signals and open calls; prices come from Hyperliquid perpetual markets." aside="each asset has its own chart and paper calls">
         <div className="t-scroll"><table className="t-table paper-assets"><thead><tr><th className="l t-cur-col" /><th className="l">token <span className="d">[j/k]</span></th><th className="l">name</th><th>mark price</th><th>24h change</th><th className="l">trend</th></tr></thead>
           <tbody>{ASSETS.map(item => { const row = market.quotes[item.id]; return <tr key={item.id} className={selected === item.id ? 'sel' : ''} onClick={() => setSelected(item.id)} onDoubleClick={() => { setSelected(item.id); location.hash = `strategies/${item.id}`; }}>
-            <td className="t-cur">{selected === item.id ? '›' : ''}</td><td className="l w">{item.symbol} {item.id}</td><td className="l d">{item.name}</td><td>{price(row?.price)}</td><td className={row?.changePct >= 0 ? 'g' : 'r'}>{percent(row?.changePct)}</td><td className="l"><span className={row?.changePct >= 0 ? 'g' : 'r'}>{Number.isFinite(row?.changePct) ? `${row.changePct >= 0 ? '▲' : '▼'} ${Math.abs(row.changePct).toFixed(2)}% over 24h` : '—'}</span></td>
+            <td className="t-cur">{selected === item.id ? '›' : ''}</td><td className="l w">{item.symbol} {item.id}</td><td className="l d">{item.name}</td><td>{price(row?.price)}</td><td className={row?.changePct >= 0 ? 'g' : 'r'}>{percent(row?.changePct)}</td><td className="l d">{Number.isFinite(row?.changePct) ? <><span className={row.changePct >= 0 ? 'g' : 'r'}>{row.changePct >= 0 ? '▲' : '▼'}</span> {Math.abs(row.changePct).toFixed(2)}% over 24h</> : '—'}</td>
           </tr>; })}</tbody></table></div>
-        <p className="t-note">Hyperliquid perpetual mark prices · refresh every 15 seconds. Paper calls place no orders.</p>
+        <p className="t-note">Hyperliquid perpetual mark prices · refresh every 15 seconds · paper calls place no orders</p>
       </Panel>
       <div className="t-grid t-g2 paper-lobby-bottom">
         <Panel number="2" title="Duration" info="How long a call stays open before it settles at the market price: 5 or 15 minutes. A stop loss or take profit can close it earlier." aside="[←/→]"><div className="t-chips paper-duration">{[5, 15].map(value => <button key={value} type="button" className="t-opt" aria-pressed={duration === value} onClick={() => setDuration(value)}>{value} min</button>)}</div><p className="t-note">The call settles on the first fresh quote after the timer, or earlier when a stop loss or take profit is reached.</p></Panel>
-        <Panel number="3" title="Ready" info="Your paper balance and record so far. Every account starts with $10,000 of paper money; nothing here is real funds."><div className="t-stats t-cols-3 paper-ready-stats"><div className="t-stat"><div className="t">available balance</div><div className="v num">{amount(paper.balance)}</div></div><div className="t-stat"><div className="t">duration</div><div className="v num">{duration}:00</div></div><div className="t-stat"><div className="t">stop loss</div><div className="v">set in arena</div></div></div><div className="paper-enter"><button type="button" className="t-btn paper-primary" onClick={enter}>[Enter] enter arena — {selected} {duration}MIN →</button></div></Panel>
+        <Panel number="3" title="Ready" info="Your paper balance and record so far. Every account starts with $10,000 of paper money; nothing here is real funds."><div className="t-stats t-cols-3 paper-ready-stats"><div className="t-stat"><div className="t">available balance</div><div className="v num">{amount(paper.balance)}</div></div><div className="t-stat"><div className="t">duration</div><div className="v num">{duration}:00</div></div><div className="t-stat"><div className="t">stop loss</div><div className="v">set in arena</div></div></div><div className="paper-enter"><button type="button" className="t-btn paper-primary" onClick={enter}>[Enter] enter arena · {selected} {duration} min</button></div></Panel>
       </div>
       </>}
     </> : <div className="paper-arena">
@@ -289,16 +297,17 @@ export default function Strategies({ path = [] }) {
         {openCalls.length > 0 && <Panel number="4" title="Your calls" info="Calls still open on this asset, with their live result. Each settles when its timer ends, its stop loss or take profit is hit, or you close it early." aside={`${openCalls.length} open`} right={<a className="t-link" href="#strategies/history">history ↗</a>}>
           <div className="t-scroll"><table className="t-table paper-calls"><thead><tr><th className="l">call</th><th>margin</th><th>lev</th><th>SL / TP</th><th>entry</th><th>now</th><th>P&amp;L</th><th className="l">status</th><th /></tr></thead><tbody>{openCalls.map(call => { const current = market.quotes[call.asset]; const pnl = paperNet(call, current?.price); return <tr key={call.id}><td className={`l ${call.direction === 'up' ? 'g' : 'r'}`}>{call.asset} {call.direction === 'up' ? '↑ up' : '↓ down'}</td><td>{amount(call.margin)}</td><td>{call.leverage}×</td><td className="d">{call.stop}% / {call.take}%</td><td>{price(call.entry)}</td><td>{price(current?.price)}</td><td className={pnl >= 0 ? 'g' : 'r'}>{signed(pnl)}</td><td className="l d">{remaining(call.expiresAt - now)} left</td><td><button type="button" className="t-link" onClick={() => close(call.id)}>close</button></td></tr>; })}</tbody></table></div>
         </Panel>}
-        <Panel number="5" title={`Strategy · ${asset}`} info="Automated strategies that place paper calls for you are planned but not available yet." right={<span className="y">coming soon</span>}><div className="paper-strategy-soon"><strong>Strategy automation is coming soon.</strong><p className="t-note">Predefined rules, the rule builder, and automated sessions will appear here. Paper calls above are available now.</p></div></Panel>
+        <Panel number="5" title={`Strategy · ${asset}`} info="Automated strategies that place paper calls for you are planned but not available yet." right={<span className="d">coming soon</span>}><div className="paper-strategy-soon"><strong>Strategy automation is coming soon</strong><p className="t-note">Predefined rules, the rule builder, and automated sessions will appear here. Paper calls above are available now.</p></div></Panel>
       </div>
       <div className="paper-arena-side"><Panel number="3" title="Paper call" info="Call the price up or down with paper money: choose margin, leverage (1–30×), stop loss and take profit. Losses are capped at your stop loss and gains at your take profit; a 10% fee comes off winning calls. Settles at the live price when the timer ends." right={`${duration} min`}>
+        {planSide && <p className="t-note" role="status">Carried from Perp Planner: {plan.get('side')} {planLeverage}× on {asset}, so the matching call is <span className="w">{planSide}</span>.{planLeverage > 30 && <> Paper calls go up to 30×, so leverage was capped at 30×.</>}</p>}
         <div className="t-row t-row-top"><span className="k">leverage <span className="d">[[ ]]</span></span><span className="w num">{leverage}×</span></div><input className="t-range" type="range" min="1" max="30" step="1" value={leverage} aria-label="Leverage" onChange={event => setLeverage(Number(event.target.value))} /><div className="t-row t-row-flush d"><span>1×</span><span>30×</span></div><p className="t-note">Position exposure <span className="w">{amount(callMargin * leverage)}</span></p>
         <div className="t-hr" /><label className="t-lbl" htmlFor="paper-margin">margin amount <span className="d">[1-3]</span></label><div className="t-fld"><span className="d">$</span><input id="paper-margin" type="number" inputMode="decimal" min="0.5" step="any" value={margin} onChange={event => setMargin(event.target.value)} /></div><div className="t-chips paper-presets">{[['10%', .1], ['50%', .5], ['max', 1]].map(([label, share], index) => <button type="button" className="t-opt" key={label} onClick={() => setMargin((paper.balance * share).toFixed(2))}>[{index + 1}] {label}</button>)}</div><p className="t-note">{amount(paper.balance)} available</p>
         <div className="t-hr" /><div className="t-row t-row-top"><label className="k" htmlFor="paper-stop">stop loss <span className="d">[←/→]</span></label><span className="r num">{stop}%</span></div><input className="t-range" id="paper-stop" type="range" min="5" max="50" step="5" value={stop} onChange={event => setStop(Number(event.target.value))} /><div className="t-row t-row-flush d"><span>5% of margin</span><span>50% of margin</span></div>
         <div className="t-row paper-take-row"><label className="k" htmlFor="paper-take">take profit <span className="d">[↑/↓]</span></label><span className="g num">{take}%</span></div><input className="t-range" id="paper-take" type="range" min="5" max="100" step="5" value={take} onChange={event => setTake(Number(event.target.value))} /><div className="t-row t-row-flush d"><span>5% of margin</span><span>100% of margin</span></div>
         <div className="paper-outcomes"><div><span>worst case loss</span><strong className="r">{amount(callMargin * stop / 100)}</strong><small>@ {(stop / leverage).toFixed(2)}% price move</small></div><div><span>take profit after fee</span><strong className="g">{amount(callMargin * take / 100 * .9)}</strong><small>@ {(take / leverage).toFixed(2)}% price move</small></div></div>
         <div className="paper-facts"><div><span>settles in</span><b>{duration}:00</b></div><div><span>settlement</span><b>sampled mark</b></div><div><span>paper fee</span><b>10% of profit</b></div></div>
-        <div className="paper-call-buttons"><button type="button" className="paper-call-button up" disabled={!canCall} onClick={() => open('up')}>[u] ↑ WILL GO UP<small>higher in {duration} mins</small></button><button type="button" className="paper-call-button down" disabled={!canCall} onClick={() => open('down')}>[d] ↓ WILL GO DOWN<small>lower in {duration} mins</small></button></div>
+                <div className="paper-call-buttons"><button type="button" className={`paper-call-button up${planSide === 'up' ? ' is-planned' : ''}`} disabled={!canCall} onClick={() => open('up')}>[u] ↑ WILL GO UP<small>higher in {duration} mins</small></button><button type="button" className={`paper-call-button down${planSide === 'down' ? ' is-planned' : ''}`} disabled={!canCall} onClick={() => open('down')}>[d] ↓ WILL GO DOWN<small>lower in {duration} mins</small></button></div>
         {error && <p className="t-note r" role="alert">{error}</p>}
         <p className="t-note"><span className={freshQuote(quote, now) ? 'g' : 'y'}>●</span> {freshQuote(quote, now) ? 'live' : market.error ? 'unavailable' : 'waiting for'} mark price <span className="w num">{price(quote?.price)}</span> · Hyperliquid</p>
       </Panel></div>

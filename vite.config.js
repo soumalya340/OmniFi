@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [tailwindcss(), {
     name: 'local-market-api',
     configureServer(server) {
-      const env = loadEnv(mode, process.cwd(), ['COINGECKO_', 'SOLANA_MAINNET_RPC_URL', 'DATABASE_URL']);
+      const env = loadEnv(mode, process.cwd(), ['COINGECKO_', 'SOLANA_MAINNET_RPC_URL', 'DATABASE_URL', 'PRIVY_']);
       server.middlewares.use(async (request, response, next) => {
         const path = request.url?.split('?')[0];
         if (path === '/api/paper-trades') {

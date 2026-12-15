@@ -1,25 +1,24 @@
 # OmniFi
 
-OmniFi is a React and Vite app for exploring leveraged crypto positions. Use **Risk Calc** to test a linear, USDC-margined perpetual position, **Paper trade** to make timed virtual calls, **LP Toolkit** to find the DEXes that list a pair, or **Watchlist** to compare up to four pools side by side. All of them work without a wallet. OmniFi places no real orders and moves no funds.
+OmniFi is a React and Vite app for exploring leveraged crypto positions. Use **Perp Planner** to test a linear, USDC-margined perpetual position, **Paper trade** to make timed virtual calls, **LP Toolkit** to find the DEXes that list a pair, or **Watchlist** to compare up to four pools side by side. All of them work without a wallet. OmniFi places no real orders and moves no funds.
 
-Use the terminal navigation at the top to switch views. Risk Calc opens by default. The URL fragments `#risk-calc`, `#strategies`, `#lp-toolkit` and `#watchlist` open each view directly. Press `?` for keyboard shortcuts and `T` to switch between monochrome and violet themes.
+Use the terminal navigation at the top to switch views. Perp Planner opens by default. The URL fragments `#risk-calc`, `#strategies`, `#lp-toolkit` and `#watchlist` open each view directly. Press `?` for keyboard shortcuts and `T` to switch between monochrome and violet themes.
 
-## Risk Calc
+## Perp Planner
 
 ### Set up a position
 
-1. Pick a pair from the dropdown in the **Go** panel (SOL-USD, HYPE-USD, ZEC-USD, BTC-USD, ETH-USD or SUI-USD), choose **Long** or **Short**, and enter the USDC margin you want to commit.
+1. Pick a pair from the dropdown at the top of **Trade setup** (SOL, HYPE, ZEC, BTC, ETH or SUI, quoted in the selected exchange's currency), choose **Long** or **Short**, and enter the USDC margin you want to commit. A first visit starts with the entry price following the live quote.
 2. Enter whole-number leverage or use **−** and **+** to adjust it one step at a time.
 3. Set **Entry** and **Current / test price** independently. Use a manual entry and live current price to follow an existing position. Use two manual prices to reproduce a scenario. If both fields are live, they follow the same quote.
 4. For live prices, select Binance (the asset's USDC market) or Coinbase (its USD market). The TradingView chart follows the selected asset and exchange and can open in a separate tab.
 
 ### Explore the outcome
 
-**Position Planner** shows the margin, position size and estimated liquidation level. The price ladder puts entry, current price, scenario and liquidation on the same scale.
+**Result** shows the P&L at your scenario price next to the estimated liquidation price and its distance from the current price, then the margin, position size and a margin-left bar. The price map puts entry, current price, scenario and liquidation on the same scale. If an input becomes invalid, the last valid result stays on screen, dimmed, and the Result title reads "last valid result" while the field shows what to fix. With a live entry the scenario starts 5% against your side, so the first result shows a real loss or gain. **0** follows the current price again. A live entry locks at the first quote so your plan holds still; use **follow live** to let it drift. On phones a bar keeps P&L and liquidation in view while you edit the setup, and the chart, news and funding sit in a collapsible **market context** group.
 
-The scenario starts at the current price. Drag the slider, type a positive price, or select **−20%, −10%, 0%, +10% or +20%** relative to entry. Changing the scenario leaves the trade setup intact.
+The scenario starts at the current price. Drag the slider, type a positive price, or select **−10%, −5%, 0%, +5% or +10%** relative to entry. The arrow keys move it by 1% of entry, and **0** makes it follow the current price again. Changing the scenario leaves the trade setup intact.
 
-- **Your margin** shows how the move affects profit and loss (P&L) and return on the margin committed.
 - **Leverage comparison** holds margin and scenario price constant. Compare exposure, liquidation price, distance from the current price, P&L and return across leverage levels. **Liq. first** flags a position that reaches its estimated liquidation threshold before the modeled outcome.
 - **Target a liquidation price** works backward from a desired level. Enter a price below entry for a long or above entry for a short. OmniFi rounds the estimated leverage down to a whole number when the result falls within 1×–250×.
 
@@ -35,7 +34,7 @@ The scenario starts at the current price. Drag the slider, type a positive price
 
 For example, a long with 100 USDC margin at 5× controls 500 USDC. At an entry price of 100 USDC, that buys exposure to five units. A scenario price of 102 produces a 10 USDC gain, or 10% on margin. A short with the same inputs loses 10 USDC.
 
-Liquidation assumes isolated margin and 0.5% maintenance. Exchange risk tiers, mark prices and partial liquidation rules can change the actual threshold. **Advanced controls** are disabled. Take profit, stop loss, fees, funding and slippage have no effect on Risk Calc results.
+Liquidation assumes isolated margin and 0.5% maintenance. Exchange risk tiers, mark prices and partial liquidation rules can change the actual threshold. Take profit, stop loss, fees, funding and slippage have no effect on Perp Planner results.
 
 ### Market view and move context
 
@@ -43,7 +42,7 @@ The selected token shows a simple **Bullish**, **Bearish** or **Sideways** marke
 
 ### Why did it move?
 
-Risk Calc checks the selected asset's CoinGecko 24-hour price change. Moves of 5% or more produce a short, sourced note using recent CoinGecko news, any recent Coin Insight, matching category move, top gainers or losers placement, and matching pools in CoinGecko's current new-pool sample. Recent coin-specific news headlines link directly to the publisher and appear even below the 5% threshold. The note refreshes every five minutes while the view is open. Missing paid-plan data is omitted, and the note describes observed context rather than asserting a proven cause. Notes are shown in OmniFi and are not sent to external channels.
+Perp Planner checks the selected asset's CoinGecko 24-hour price change. Moves of 5% or more produce a short, sourced note using recent CoinGecko news, any recent Coin Insight, matching category move, top gainers or losers placement, and matching pools in CoinGecko's current new-pool sample. Recent coin-specific news headlines link directly to the publisher and appear even below the 5% threshold. The note refreshes every five minutes while the view is open. Missing paid-plan data is omitted, and the note describes observed context rather than asserting a proven cause. Notes are shown in OmniFi and are not sent to external channels.
 
 ### Compare perpetual markets
 
@@ -61,7 +60,7 @@ OmniFi saves trade inputs in browser local storage. **Copy trade link** includes
 
 ## Paper trade
 
-Open **Paper trade** from the navigation or Risk Calc's **Make a paper call** link.
+Open **Paper trade** from the navigation, or from Perp Planner's **Make a paper call** button, which carries over the pair, leverage (up to 30×) and margin and highlights the call that matches your side.
 
 1. **Pick an asset and duration.** The lobby shows six Hyperliquid perpetual markets. Choose a 5 or 15 minute call.
 2. **Make a call.** Set margin, leverage, stop loss and take profit, then choose up or down. The starting virtual balance is $10,000 and calls reserve margin until settled.
@@ -80,8 +79,8 @@ Open **Watchlist** (`#watchlist`, or press `W`) to compare up to four pools from
 ## Market data and connectivity
 
 - **Watchlist** reads each pool and its daily volume through the server every minute, using the configured CoinGecko key or the keyless GeckoTerminal API. The server caches a list for 60 seconds.
-- **Risk Calc** uses public WebSocket last trades for Binance `ASSETUSDC` or Coinbase `ASSET-USDC`. The feed flags quotes older than 30 seconds as stale and retries disconnected streams with increasing delays. If a market has no quote, switch exchanges or enter both prices manually. Spot prices can differ from perpetual mark prices.
-- **TradingView** loads its own data through an external script and iframe. Risk Calc charts the selected USDC spot market. Chart prices can differ from the prices used for calculations and settlement. If the chart is blank, check whether the browser allows TradingView embeds.
+- **Perp Planner** uses public WebSocket last trades for Binance `ASSETUSDC` or Coinbase `ASSET-USDC`. The feed flags quotes older than 30 seconds as stale and retries disconnected streams with increasing delays. If a market has no quote, switch exchanges or enter both prices manually. Spot prices can differ from perpetual mark prices.
+- **TradingView** loads its own data through an external script and iframe. Perp Planner charts the selected USDC spot market. Chart prices can differ from the prices used for calculations and settlement. If the chart is blank, check whether the browser allows TradingView embeds.
 
 ## Optional Solana wallet
 
@@ -106,8 +105,10 @@ Copy `.env.example` to `.env` and set the variables you need. Restart Vite after
 | --- | --- |
 | `COINGECKO_API_KEY` | Server-side CoinGecko Pro key. Also accepts `COINGECKO_PRO_API_KEY`. |
 | `COINGECKO_DEMO_API_KEY` | Server-side Demo key as an alternative to Pro |
-| `SOLANA_MAINNET_RPC_URL` | Optional server-side mainnet RPC for the header's slot and latency reading. Defaults to `https://api.mainnet-beta.solana.com`, which only accepts server requests. |
-| `VITE_SOLANA_RPC_URL` | Browser-visible Solana mainnet RPC endpoint. Defaults to `https://api.mainnet-beta.solana.com`. OmniFi runs on mainnet only, so a devnet or testnet URL is ignored. |
+| `SOLANA_MAINNET_RPC_URL` | Optional server-side mainnet RPC for the header's latency reading. Defaults to `https://api.mainnet-beta.solana.com`, which only accepts server requests. |
+| `VITE_PRIVY_APP_ID` | Public Privy app id for sign-in. Leave empty to run as a guest. Allow your site's origin in the Privy dashboard. |
+| `PRIVY_APP_ID` | The same Privy app id, read by the server to verify sign-in tokens. |
+| `PRIVY_APP_SECRET` | Privy app secret, server-side only. Never give it a `VITE_` prefix. |
 
 Keep CoinGecko keys on the server. Never give them a `VITE_` prefix or include them in client code.
 

@@ -55,6 +55,7 @@ export default function PerpMarkets({ asset, side }) {
   useEffect(() => {
     const onKey = event => {
       if (event.altKey || event.ctrlKey || event.metaKey || typing(event.target)) return;
+      if (event.key === 'j' || event.key === 'k') document.getElementById('panel-6')?.scrollIntoView({ block: 'nearest' });
       if (event.key === 'j') setSelected(i => Math.min(shown.length - 1, i + 1));
       if (event.key === 'k') setSelected(i => Math.max(0, i - 1));
       if (event.key === 'A' && rows.length > 7) setExpanded(open => !open);
@@ -63,8 +64,8 @@ export default function PerpMarkets({ asset, side }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [shown.length, rows.length]);
 
-  return <section className="t-panel perp-markets" id="panel-5" aria-labelledby="perp-title">
-    <div className="t-ttl"><h2 id="perp-title"><b className="k">[5]</b> Perp funding &amp; basis</h2><InfoButton label="Perp funding and basis">Perpetual contracts for this asset on decentralized exchanges. <b className="w">Funding</b> is the periodic payment between longs and shorts; the side column says whether your side receives or pays it. <b className="w">Basis</b> is the contract price’s gap to the index in basis points. Funding intervals differ by venue. Move with <b className="k">[j]</b>/<b className="k">[k]</b>.</InfoButton><span className="d">{asset || 'asset'} · {side}{data?.coin && ' · ' + data.coin}</span></div>
+  return <section className="t-panel perp-markets" id="panel-6" aria-labelledby="perp-title">
+    <div className="t-ttl"><h2 id="perp-title"><b className="k">[6]</b> Perp funding &amp; basis</h2><InfoButton label="Perp funding and basis">Perpetual contracts for this asset on decentralized exchanges. <b className="w">Funding</b> is the periodic payment between longs and shorts; the side column says whether your side receives or pays it. <b className="w">Basis</b> is the contract price’s gap to the index in basis points. Funding intervals differ by venue. Move with <b className="k">[j]</b>/<b className="k">[k]</b>.</InfoButton><span className="d">{asset || 'asset'} · {side}{data?.coin && ' · ' + data.coin}</span></div>
     {rows.length > 0 && <div className="t-ttl-r"><label htmlFor="perp-sort">sort</label> <select id="perp-sort" className="t-sel" value={sort} onChange={event => setSort(event.target.value)}>
       <option value="funding">funding for {side}s</option>
       <option value="basis">basis closest to zero</option>
@@ -88,7 +89,7 @@ export default function PerpMarkets({ asset, side }) {
             <td className="l"><span className="w">{row.venue}</span> <span className="d">{row.contract}</span></td>
             <td>{row.funding == null ? '—' : signed(row.funding, 6) + '%'}</td>
             <td className={row.cashFlow > 0 ? 'g' : row.cashFlow < 0 ? 'r' : 'd'}>{row.cashFlow == null ? '—' : row.cashFlow > 0 ? 'receives' : row.cashFlow < 0 ? 'pays' : 'flat'}</td>
-            <td className={row.basis == null ? 'd' : row.basis >= 0 ? 'g' : 'r'}>{row.basis == null ? '—' : signed(row.basis * 100, 2)}</td>
+            <td className={row.basis == null ? 'd' : undefined}>{row.basis == null ? '—' : signed(row.basis * 100, 2)}</td>
             <td>{usd(row.interest)}</td>
             <td>{usd(row.volume)}</td>
             <td className="d">{age(row.traded, now)}{!row.recent && ' · older'}</td>

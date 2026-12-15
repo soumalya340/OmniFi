@@ -96,7 +96,7 @@ function ResultsSkeleton({ pair, startedAt }) {
 
 function WatchButton({ pool, watchlist }) {
   const key = poolKey({ network: pool.chain, address: pool.address });
-  if (watchlist.has(key)) return <button type="button" className="toolkit-watch is-on" onClick={() => watchlist.remove(key)} aria-label={`Remove ${pool.pair} on ${pool.dex} from watchlist`}>✓ watching</button>;
+  if (watchlist.has(key)) return <button type="button" className="toolkit-watch is-on" onClick={() => watchlist.remove(key)} aria-label={`Remove ${pool.pair} on ${pool.dex} from watchlist`}>watching</button>;
   return <button type="button" className="toolkit-watch" disabled={watchlist.full} title={watchlist.full ? `Watchlist is full (${MAX_POOLS} pools)` : undefined}
     onClick={() => watchlist.add({ network: pool.chain, address: pool.address, label: pool.pair })} aria-label={`Add ${pool.pair} on ${pool.dex} to watchlist`}>+ watch</button>;
 }
@@ -163,9 +163,9 @@ export default function LpToolkit() {
   };
 
   return <>
-    <header className="hero">
+    <header className="t-intro">
       <h1>LP Toolkit<InfoButton label="LP Toolkit">Pick two tokens to find every indexed pool that trades them, across chains and DEXes, from GeckoTerminal search. Your pair and results stay here until you press Reset. Use + watch on a pool to compare it in the Watchlist.</InfoButton></h1>
-      <p>Choose two tokens to see which DEXes list a pool for the pair</p>
+      <p>A liquidity pool lets traders swap two tokens. Choose a token pair to find pools across exchanges and chains, compare their liquidity and trading volume, and add pools you want to follow to your watchlist.</p>
     </header>
     <section className="panel market-table">
       <form className="pair-picker" onSubmit={find}>
