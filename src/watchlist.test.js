@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { addPool, MAX_POOLS, parsePoolInput, poolKey, readWatchlist, removePool } from './watchlist.js';
+
+const SOL = 'Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE';
+const ETH = '0x88E6A0c2dDD26FEEb64F039a2c41296FcB3f5640';
+
+test('pool input accepts GeckoTerminal links, network:address and bare addresses', () => {
+  assert.deepEqual(parsePoolInput(`https://www.geckoterminal.com/solana/pools/${SOL}`, 'eth').pool, { network: 'solana', address: SOL });
+  assert.deepEqual(parsePoolInput(`geckoterminal.com/eth/pools/${ETH}?utm=x`, 'solana').pool, { network: 'eth', address: ETH.toLowerCase() });
+  assert.deepEqual(parsePoolInput(`base:${ETH}`, 'solana').pool, { network: 'base', address: ETH.toLowerCase() });
+  assert.deepEqual(parsePoolInput(`  ${SOL} `, 'solana').pool, { network: 'solana', address: SOL });
+  assert.ok(parsePoolInput('', 'solana').error);
+  assert.ok(parsePoolInput('SOL/USDC', 'solana').error);
+  assert.ok(parsePoolInput('https://www.geckoterminal.com/solana/tokens/abc', 'solana').error);
+});
+
+test('the watchlist holds four pools, rejects duplicates and keeps colour slots stable', () => {
+  let list = [];
+  for (let i = 0; i < MAX_POOLS; i++) list = addPool(list, { network: 'solana', address: SOL.slice(0, -1) + i }).list;
+  assert.deepEqual(list.map(item => item.slot), [0, 1, 2, 3]);
+  assert.match(addPool(list, { network: 'solana', address: SOL }).error, /full/);
+  assert.match(addPool(list, { network: 'solana', address: SOL.slice(0, -1) + 0 }).error, /already/);
+  list = removePool(list, poolKey(list[1]));
+  assert.deepEqual(list.map(item => item.slot), [0, 2, 3]);
+  list = addPool(list, { network: 'eth', address: ETH, label: 'WETH / USDC' }).list;
+  assert.equal(list.at(-1).slot, 1);
+  assert.equal(list.at(-1).label, 'WETH / USDC');
+  assert.match(addPool(list, { network: 'eth', address: ETH.toLowerCase() }).error, /already|full/);
+});
+
+test('stored watchlists are validated when read', () => {
+  const storage = value => ({ getItem: () => value });
+  assert.deepEqual(readWatchlist(storage('not json')), []);
+  assert.deepEqual(readWatchlist(storage(JSON.stringify([{ network: 'solana', address: SOL, slot: 0 }, { network: 'x y', address: SOL, slot: 1 }, { network: 'solana', address: SOL, slot: 9 }]))),
+    [{ network: 'solana', address: SOL, slot: 0 }]);
+});

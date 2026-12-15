@@ -7,7 +7,7 @@ import CandleChart from './CandleChart.jsx';
 import PerpMarkets from './PerpMarkets.jsx';
 import MoveNote from './MoveNote.jsx';
 import Strategies from './Strategies.jsx';
-import Lp from './Lp.jsx';
+import Watchlist from './Watchlist.jsx';
 import LpToolkit from './LpToolkit.jsx';
 import WalletButton, { shortAddress } from './WalletButton.jsx';
 import Wordmark from './Wordmark.jsx';
@@ -159,7 +159,7 @@ function MarginBar({ margin, pnl, liquidated }) {
   </div>;
 }
 
-const views = { 'risk-calc': 'Risk Calc', strategies: 'Paper trade', lp: 'LP management', 'lp-toolkit': 'LP Toolkit' };
+const views = { 'risk-calc': 'Risk Calc', strategies: 'Paper trade', 'lp-toolkit': 'LP Toolkit', watchlist: 'Watchlist' };
 const networkName = /devnet/i.test(import.meta.env.VITE_SOLANA_RPC_URL || 'devnet') ? 'Solana Devnet' : /testnet/i.test(import.meta.env.VITE_SOLANA_RPC_URL || '') ? 'Solana Testnet' : 'Solana Mainnet';
 
 function App() {
@@ -225,10 +225,10 @@ function App() {
       const key = event.key;
       if (key === '?') { setHelpOpen(open => !open); return; }
       if (key === 'T') { setTheme(current => current === 'mono' ? 'violet' : 'mono'); return; }
-      const routes = { R: 'risk-calc', P: 'strategies', L: 'lp-toolkit', M: 'lp' };
+      const routes = { R: 'risk-calc', P: 'strategies', L: 'lp-toolkit', W: 'watchlist' };
       if (routes[key]) { location.hash = routes[key]; return; }
       if (view !== 'risk-calc') return;
-      if (key === 'W' || key === 'w') document.querySelector('.wallet-btn')?.click();
+      if (key === 'w') document.querySelector('.wallet-btn')?.click();
       if (key === '/') { event.preventDefault(); document.getElementById('field-symbol')?.select(); }
       if (key === 'l') update('side', 'long');
       if (key === 's') update('side', 'short');
@@ -255,7 +255,7 @@ function App() {
         <a href="#risk-calc" aria-current={view === 'risk-calc' ? 'page' : undefined}><b>[R]</b> Risk Calc</a>
         <a href="#strategies" aria-current={view === 'strategies' ? 'page' : undefined}><b>[P]</b> Paper trade</a>
         <a href="#lp-toolkit" aria-current={view === 'lp-toolkit' ? 'page' : undefined}><b>[L]</b> LP Toolkit</a>
-        <a href="#lp" aria-current={view === 'lp' ? 'page' : undefined}><b>[M]</b> LP management</a>
+        <a href="#watchlist" aria-current={view === 'watchlist' ? 'page' : undefined}><b>[W]</b> Watchlist</a>
         <button type="button" onClick={() => setTheme(current => current === 'mono' ? 'violet' : 'mono')}><b>[T]</b> theme</button>
         <button type="button" onClick={() => setHelpOpen(true)}><b>[?]</b> help</button>
       </nav>
@@ -264,9 +264,9 @@ function App() {
     </header>
 
     <main className="t-main">
-      {view === 'strategies' ? <Strategies path={path} /> : view === 'lp' ? <Lp path={path} /> : view === 'lp-toolkit' ? <LpToolkit /> : <>
+      {view === 'strategies' ? <Strategies path={path} /> : view === 'watchlist' ? <Watchlist /> : view === 'lp-toolkit' ? <LpToolkit /> : <>
       <div className="t-grid t-g2">
-        <Panel title={<h2><K>W</K> Wallet</h2>}>
+        <Panel title={<h2><K>w</K> Wallet</h2>}>
           <div>{connected && publicKey ? <><span className="c">{shortAddress(publicKey.toBase58())}</span> <span className="d">connected · {wallet?.adapter.name}</span></>
             : <><span className="d">not connected ·</span> <button type="button" className="t-link" onClick={() => document.querySelector('.wallet-btn')?.click()}>connect a Solana wallet</button></>}</div>
           <div><span className="k">Status</span>&nbsp;&nbsp; Ready. <span className="d">Planning tool, estimates only, no orders placed.</span></div>
@@ -470,7 +470,7 @@ function App() {
         <div className="t-ttl"><h2><K>?</K> Keyboard</h2></div>
         <button className="t-help-close" type="button" onClick={() => setHelpOpen(false)} aria-label="Close help">×</button>
         <div className="t-help-grid">
-          <div><span className="k">R P L M</span> switch page</div><div><span className="k">l / s</span> long / short</div>
+          <div><span className="k">R P L W</span> switch page</div><div><span className="k">l / s</span> long / short</div>
           <div><span className="k">+ / −</span> leverage</div><div><span className="k">← / →</span> scenario ±1%</div>
           <div><span className="k">0</span> reset scenario</div><div><span className="k">/</span> focus asset</div>
           <div><span className="k">c</span> copy trade link</div><div><span className="k">o</span> open full chart</div>

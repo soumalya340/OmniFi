@@ -1,0 +1,83 @@
+import { onchain } from './coingecko.js';
+
+export const MAX_POOLS = 4;
+const NETWORK = /^[a-z0-9_-]{2,40}$/;
+const ADDRESS = /^[A-Za-z0-9_-]{20,90}$/;
+
+const number = value => value == null || value === '' || !Number.isFinite(Number(value)) ? null : Number(value);
+
+// "solana:ADDR,eth:ADDR" -> [{ network, address }]; null when empty, malformed or over the limit.
+export function parsePoolList(value) {
+  const items = String(value ?? '').split(',').map(item => item.trim()).filter(Boolean);
+  if (!items.length || items.length > MAX_POOLS) return null;
+  const pools = [];
+  for (const item of items) {
+    const [network, address, extra] = item.split(':');
+    if (extra !== undefined || !NETWORK.test(network ?? '') || !ADDRESS.test(address ?? '')) return null;
+    if (!pools.some(pool => pool.network === network && pool.address === address)) pools.push({ network, address });
+  }
+  return pools;
+}
+
+export function parsePool(item, dexNames) {
+  const a = item.attributes ?? {};
+  const address = a.address ?? item.id.slice(item.id.lastIndexOf('_') + 1);
+  const network = item.id.slice(0, -(address.length + 1));
+  const txns = a.transactions?.h24;
+  return {
+    network,
+    address,
+    name: a.name ?? a.pool_name ?? 'Unknown pool',
+    dex: dexNames.get(item.relationships?.dex?.data?.id) ?? item.relationships?.dex?.data?.id ?? null,
+    tvl: number(a.reserve_in_usd),
+    volume: { h1: number(a.volume_usd?.h1), h6: number(a.volume_usd?.h6), h24: number(a.volume_usd?.h24) },
+    trades24h: txns ? (txns.buys ?? 0) + (txns.sells ?? 0) : null,
+    traders24h: number(txns?.unique_traders),
+    fee: number(a.pool_fee_percentage),
+    priceChange24h: number(a.price_change_percentage?.h24),
+    createdAt: a.pool_created_at ?? null,
+  };
+}
+
+const cache = new Map();
+
+export async function watchlistResponse(url, env = process.env, fetchImpl = fetch) {
+  const requested = parsePoolList(new URL(url, 'http://localhost').searchParams.get('pools'));
+  if (!requested) return Response.json({ error: `Send 1 to ${MAX_POOLS} pools as network:address, separated by commas` }, { status: 400 });
+
+  const key = requested.map(pool => `${pool.network}:${pool.address}`).join(',');
+  const hit = cache.get(key);
+  if (hit && hit.expires > Date.now()) return Response.json(hit.body, { headers: { 'Cache-Control': 'public, s-maxage=60' } });
+
+  try {
+    const found = new Map();
+    // One call per network for the snapshot, made one at a time to respect the rate limit.
+    for (const network of new Set(requested.map(pool => pool.network))) {
+      const addresses = requested.filter(pool => pool.network === network).map(pool => pool.address);
+      const result = await onchain(`/networks/${network}/pools/multi/${addresses.join(',')}`, { include: 'dex' }, env, fetchImpl);
+      const dexNames = new Map((result.included ?? []).filter(item => item.type === 'dex').map(item => [item.id, item.attributes?.name]));
+      for (const item of result.data ?? []) {
+        const pool = parsePool(item, dexNames);
+        found.set(`${pool.network}:${pool.address.toLowerCase()}`, pool);
+      }
+    }
+    const pools = [];
+    for (const { network, address } of requested) {
+      const pool = found.get(`${network}:${address.toLowerCase()}`);
+      if (!pool) { pools.push({ network, address, missing: true }); continue; }
+      // Daily volume for the last 7 days; a failure here leaves the snapshot usable.
+      try {
+        const history = await onchain(`/networks/${network}/pools/${pool.address}/ohlcv/day`, { limit: 7, currency: 'usd' }, env, fetchImpl);
+        pool.history = (history.data?.attributes?.ohlcv_list ?? []).map(row => ({ time: row[0] * 1000, volume: number(row[5]) })).sort((a, b) => a.time - b.time);
+      } catch {
+        pool.history = null;
+      }
+      pools.push(pool);
+    }
+    const body = { pools, checkedAt: Date.now() };
+    cache.set(key, { body, expires: Date.now() + 60_000 });
+    return Response.json(body, { headers: { 'Cache-Control': 'public, s-maxage=60' } });
+  } catch (error) {
+    return Response.json({ error: error.status === 404 ? 'One of these pools was not found on that network.' : 'Pool data is unavailable right now. Try again shortly.' }, { status: 502 });
+  }
+}

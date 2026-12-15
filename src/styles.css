@@ -566,13 +566,7 @@ td.liq-cell::before { height: 12px; vertical-align: -1px; }
 .strategy-rule { margin: 0; font-size: 13px; line-height: 19px; }
 .strategy-controls { display: flex; flex-wrap: wrap; gap: 12px 32px; padding-top: 14px; border-top: 1px solid var(--line); }
 .strategy-controls h2 { margin-bottom: 8px; }
-.lp-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .strategy-setup > div > h2 { margin-bottom: 8px; }
-.lp-plot .lp-range { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--mint) 7%, transparent); border-inline: 1px dashed color-mix(in srgb, var(--mint) 40%, transparent); }
-.lp-plot .lp-now { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line-strong); }
-.lp-plot .lp-now span { position: absolute; top: -18px; transform: translateX(-50%); font: 11px var(--mono); color: var(--fg-2); }
-.lp-scenarios { border: 1px solid var(--line); border-radius: 12px; }
-.lp-scenarios table { min-width: 640px; }
 .paper-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
 .paper-summary.gain { background: color-mix(in srgb, var(--positive) 9%, var(--surface)); border-color: color-mix(in srgb, var(--positive) 20%, transparent); }
 .paper-summary.loss { background: color-mix(in srgb, var(--negative) 9%, var(--surface)); border-color: color-mix(in srgb, var(--negative) 20%, transparent); }
@@ -601,7 +595,7 @@ td.liq-cell::before { height: 12px; vertical-align: -1px; }
 .strategy-mark.negative { transform: translate(-50%, -16px); }
 .strategy-dates { display: flex; justify-content: space-between; margin-right: 80px; }
 @media (max-width: 640px) {
-  .paper-summary, .lp-fields { grid-template-columns: 1fr; }
+  .paper-summary { grid-template-columns: 1fr; }
   .market-search { width: 100%; }
   .asset-head { grid-template-columns: auto 1fr; }
   .asset-head .token-quote { grid-column: 1 / -1; text-align: left; }
@@ -617,48 +611,7 @@ td.liq-cell::before { height: 12px; vertical-align: -1px; }
   .wallet-btn { white-space: nowrap; padding-inline: 10px; }
 }
 
-/* LP research workspace */
-.lp-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line-strong); margin-bottom: 20px; overflow-x: auto; }
-.lp-tabs button { padding: 10px 0; color: var(--fg-2); border-bottom: 2px solid transparent; font-weight: 500; }
-.lp-tabs button:hover, .lp-grid :is(button,a):hover { color: var(--mint); }
-.lp-tabs button[aria-pressed=true] { color: var(--mint); border-bottom-color: currentColor; }
-.lp-tabs button:focus-visible { outline-offset: -2px; }
-.lp-import { font-size: 13px; color: var(--fg-2); }
-.lp-import summary { color: var(--mint); cursor: pointer; }
-.lp-import > * + * { margin-top: 12px; }
-.lp-controls { border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
-.lp-controls label, .lp-event { display: grid; gap: 6px; font-size: 13px; color: var(--fg-2); min-width: 0; }
-.lp-controls :is(input,select), .lp-event select { padding: 0 10px; color: var(--text); background: var(--field); border: 1px solid var(--line-strong); height: 38px; border-radius: 8px; min-width: 0; width: 100%; }
-.lp-verdict { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-block: 0 18px; border-bottom: 1px solid var(--line); }
-.lp-verdict h2, .lp-verdict strong { font-size: 24px; line-height: 32px; font-weight: 500; }
-.lp-verdict small { display: block; font-size: 13px; }
-.lp-verdict strong { font-family: var(--mono); }
-.lp-checks { display: grid; margin-top: 12px; }
-.lp-checks li { display: grid; grid-template-columns: minmax(140px, 1fr) 3fr auto; gap: 10px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
-.lp-checks b { font-weight: 500; }
-.lp-checks span:first-of-type { color: var(--fg-2); }
-.strategy-page .lp-warning { color: var(--amber); }
-.lp-grid { border: 1px solid var(--line); border-radius: 10px; }
-.lp-grid table { min-width: 100%; margin: 0; font-size: 13px; }
-.lp-grid tbody tr { cursor: default; }
-.lp-grid tbody th { font: 400 14px var(--sans); white-space: normal; min-width: 112px; max-width: 200px; }
-.lp-grid tbody th a, .lp-grid button[aria-pressed=true] { color: var(--mint); text-decoration: underline; text-underline-offset: 4px; }
-.lp-timeline { position: relative; height: 240px; margin-block: 14px 8px; border-block: 1px solid var(--line-strong); cursor: crosshair; }
-.lp-timeline svg { width: 100%; height: 100%; }
-.lp-timeline button { position: absolute; width: 10px; height: 10px; transform: translate(-50%,-50%); background: var(--amber); border: 1px solid var(--surface); border-radius: 50%; }
-.lp-timeline button:hover, .lp-timeline button:focus-visible { outline: 2px solid var(--mint); z-index: 1; }
-.lp-timeline + input { width: 100%; accent-color: var(--mint); cursor: ew-resize; }
 @media (max-width: 640px) {
-  .lp-controls { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .lp-tabs { gap: 14px; flex-wrap: wrap; row-gap: 0; }
-  .lp-checks li { grid-template-columns: 1fr auto; gap: 2px; }
-  .lp-checks span:first-of-type { grid-area: 2 / 1 / 3 / -1; }
-  .lp-grid :is(th,td) { padding: 10px 8px; }
-  .lp-grid tbody th { max-width: 120px; }
   .strategy-results .panel-title-row { flex-wrap: wrap; }
   .strategy-results dd { font-size: 16px; overflow-wrap: anywhere; }
 }
-.lp-records > * + * { display: block; margin-top: 14px; }
-.lp-records .strategy-stats { display: grid; }
-.lp-records label { font-size: 13px; color: var(--fg-2); }
-.lp-records textarea { width: 100%; padding: 12px; margin-top: 6px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); color: var(--text); font: 13px/20px var(--mono); }

@@ -1,0 +1,81 @@
+import { useEffect, useState } from 'react';
+
+export const MAX_POOLS = 4;
+export const STORAGE_KEY = 'omnifi-watchlist';
+const EVENT = 'omnifi-watchlist';
+
+// GeckoTerminal network ids, which are also what its pool links use.
+export const NETWORKS = [
+  ['solana', 'Solana'], ['eth', 'Ethereum'], ['base', 'Base'], ['bsc', 'BNB Chain'],
+  ['arbitrum', 'Arbitrum'], ['polygon_pos', 'Polygon'], ['optimism', 'Optimism'], ['avax', 'Avalanche'],
+];
+const NETWORK = /^[a-z0-9_-]{2,40}$/;
+const ADDRESS = /^[A-Za-z0-9_-]{20,90}$/;
+
+// EVM addresses are case-insensitive; Solana addresses are not.
+const canonical = address => /^0x[0-9a-fA-F]+$/.test(address) ? address.toLowerCase() : address;
+export const poolKey = pool => `${pool.network}:${canonical(pool.address)}`;
+
+// Accepts a GeckoTerminal pool link, "network:address", or a bare address on the chosen network.
+export function parsePoolInput(text, network) {
+  const value = String(text ?? '').trim();
+  if (!value) return { error: 'Paste a pool address or a GeckoTerminal pool link.' };
+  let candidate = null;
+  if (/geckoterminal\.com/i.test(value)) {
+    try {
+      const [chain, kind, address] = new URL(/^https?:/i.test(value) ? value : `https://${value}`).pathname.split('/').filter(Boolean);
+      if (kind === 'pools') candidate = { network: chain, address };
+    } catch {}
+  } else if (value.includes(':')) {
+    const [chain, address] = value.split(':');
+    candidate = { network: chain.trim().toLowerCase(), address: address?.trim() };
+  } else {
+    candidate = { network, address: value };
+  }
+  if (!candidate || !NETWORK.test(candidate.network ?? '') || !ADDRESS.test(candidate.address ?? '')) {
+    return { error: 'That is not a pool address or a GeckoTerminal pool link.' };
+  }
+  return { pool: { network: candidate.network, address: canonical(candidate.address) } };
+}
+
+// Each pool keeps the colour slot it was added with, so removing one never repaints the others.
+export function addPool(list, pool) {
+  if (list.some(item => poolKey(item) === poolKey(pool))) return { error: 'That pool is already in your watchlist.' };
+  if (list.length >= MAX_POOLS) return { error: `Your watchlist is full. Remove a pool first (max ${MAX_POOLS}).` };
+  const used = new Set(list.map(item => item.slot));
+  const slot = [0, 1, 2, 3].find(index => !used.has(index));
+  return { list: [...list, { network: pool.network, address: canonical(pool.address), slot, ...(pool.label ? { label: pool.label } : {}) }] };
+}
+
+export const removePool = (list, key) => list.filter(item => poolKey(item) !== key);
+
+export function readWatchlist(storage = globalThis.localStorage) {
+  try {
+    const list = JSON.parse(storage?.getItem(STORAGE_KEY) || '[]');
+    if (!Array.isArray(list)) return [];
+    return list.filter(item => NETWORK.test(item?.network ?? '') && ADDRESS.test(item?.address ?? '') && [0, 1, 2, 3].includes(item.slot)).slice(0, MAX_POOLS);
+  } catch { return []; }
+}
+
+function writeWatchlist(list) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch {}
+  window.dispatchEvent(new Event(EVENT));
+}
+
+// Shared by the Watchlist page and the LP Toolkit's watch buttons; other tabs stay in sync too.
+export function useWatchlist() {
+  const [list, setList] = useState(() => readWatchlist());
+  useEffect(() => {
+    const sync = () => setList(readWatchlist());
+    window.addEventListener(EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => { window.removeEventListener(EVENT, sync); window.removeEventListener('storage', sync); };
+  }, []);
+  const add = pool => {
+    const result = addPool(readWatchlist(), pool);
+    if (result.list) { writeWatchlist(result.list); setList(result.list); }
+    return result;
+  };
+  const remove = key => { const next = removePool(readWatchlist(), key); writeWatchlist(next); setList(next); };
+  return { list, add, remove, has: key => list.some(item => poolKey(item) === key), full: list.length >= MAX_POOLS };
+}

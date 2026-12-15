@@ -6,7 +6,7 @@ import { renderToString } from 'react-dom/server';
 import { createServer } from 'vite';
 import { createServer as createHttpServer } from 'node:http';
 
-test('OmniFi renders the calculator, strategy flow and LP management through Vite', async () => {
+test('OmniFi renders the calculator, strategy flow and watchlist through Vite', async () => {
   const originalStorage = globalThis.localStorage;
   const originalLocation = globalThis.location;
   let saved = { priceMode: 'manual' };
@@ -58,17 +58,16 @@ test('OmniFi renders the calculator, strategy flow and LP management through Vit
     assert.match(result, /aria-label="Leverage"/);
     assert.equal(result.match(/<nav[^]*?<\/nav>/)[0].match(/<a /g).length, 4);
     assert.match(result, /href="#lp-toolkit"[^>]*><b>\[L\]<\/b> LP Toolkit/);
-    assert.match(result, /href="#lp"[^>]*><b>\[M\]<\/b> LP management/);
-    globalThis.location.hash = '#lp';
-    const pools = renderApp().replaceAll('<!-- -->', '');
-    assert.match(pools, /<h1>LP management/);
-    for (const pair of ['SOL-USDC', 'SOL-USDT', 'cbBTC-USDC', 'whETH-USDC']) assert.match(pools, new RegExp(`href="#lp/${pair}"`));
-    assert.match(pools, /href="#lp\/SOL-USDC"[^>]*aria-selected="true"/);
-    assert.match(pools, /Loading SOL\/USDC pools/);
-    globalThis.location.hash = '#lp/cbBTC-USDC/pool123';
-    const planner = renderApp().replaceAll('<!-- -->', '');
-    assert.match(planner, /href="#lp\/cbBTC-USDC"/);
-    assert.match(planner, /Loading pool/);
+    assert.match(result, /href="#watchlist"[^>]*><b>\[W\]<\/b> Watchlist/);
+    assert.doesNotMatch(result, /LP management|href="#lp"/);
+    globalThis.location.hash = '#watchlist';
+    const watchlist = renderApp().replaceAll('<!-- -->', '');
+    assert.match(watchlist, /Add a pool/);
+    assert.match(watchlist, /0 \/ 4/);
+    assert.match(watchlist, /Your watchlist is empty/);
+    assert.match(watchlist, /aria-label="Pool address or GeckoTerminal link"/);
+    globalThis.location.hash = '#lp/SOL-USDC';
+    assert.match(renderApp(), /Position outlook/);
     globalThis.location.hash = '#paper-trade';
     const removed = renderApp();
     assert.match(removed, /Position outlook/);
