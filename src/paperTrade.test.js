@@ -37,3 +37,12 @@ test('manual close uses the selected call only', () => {
   assert.equal(settled.calls[0].reason, 'closed early');
   assert.equal(settled.balance, 995);
 });
+
+test('settlePaperCalls leaves round calls alone', () => {
+  const roundCall = { id: 'r1', kind: 'round', asset: 'SOL', direction: 'up', margin: 25, price: 0.5, contracts: 50, openedAt: now, expiresAt: now + 1, status: 'open' };
+  const opened = openPaperCall({ balance: 1000, calls: [roundCall] }, settings, quote(100), now);
+  const later = now + 301_000;
+  const settled = settlePaperCalls(opened, { SOL: { price: 102, receivedAt: later } }, later);
+  assert.equal(settled.calls[0].status, 'settled');
+  assert.deepEqual(settled.calls[1], roundCall);
+});

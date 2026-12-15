@@ -20,7 +20,7 @@ export function verifyPaperWallet(headers, now = Date.now()) {
   } catch { return null; }
 }
 
-function validState(state) {
+export function validState(state) {
   return state && Number.isFinite(state.balance) && state.balance >= 0 && Array.isArray(state.calls)
     && state.calls.every(call => typeof call.id === 'string' && call.id.length <= 80
       && ['open', 'settled'].includes(call.status) && Number.isFinite(call.margin) && call.margin > 0

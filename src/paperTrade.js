@@ -40,7 +40,7 @@ export function settlePaperCalls(state, quotes, now = Date.now(), manualId = nul
   let balance = state.balance;
   let changed = false;
   const calls = state.calls.map(call => {
-    if (call.status !== 'open') return call;
+    if (call.status !== 'open' || call.kind === 'round') return call;
     const quote = quotes[call.asset];
     if (!freshQuote(quote, now) || quote.receivedAt < call.openedAt) return call;
     const gross = paperGross(call, quote.price);
