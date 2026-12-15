@@ -8,3 +8,4 @@ design
 .env*
 !.env.example
 deps
+video
