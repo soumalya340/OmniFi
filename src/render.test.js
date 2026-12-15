@@ -13,6 +13,7 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
   const paperHistory = { balance: 10005, calls: [
     { id: 'older', asset: 'SOL', direction: 'up', margin: 50, leverage: 2, entry: 50, exit: 50.5, openedAt: 1730000000000, settledAt: 1730000300000, status: 'settled', pnl: 0.9, reason: 'timer' },
     { id: 'newer', asset: 'ETH', direction: 'down', margin: 40, leverage: 3, entry: 3000, exit: 3010, openedAt: 1730100000000, settledAt: 1730100300000, status: 'settled', pnl: -0.4, reason: 'closed early' },
+    { id: 'round1', kind: 'round', asset: 'BTC', minutes: 5, direction: 'up', margin: 25, price: 0.5, contracts: 50, status: 'settled', pnl: 25, winner: 'up', reason: 'round result', openedAt: 1730200000000, settledAt: 1730200300000, expiresAt: 1730200300000 },
   ] };
   globalThis.localStorage = { getItem: key => key === 'omnifi-perp-calculator-v1' ? JSON.stringify(saved) : key === 'omnifi-paper-calls-v1' ? JSON.stringify(paperHistory) : null, setItem: () => {} };
   globalThis.location = { search: '', hash: '' };
@@ -31,6 +32,8 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     const html = renderApp();
     assert.match(html, /<h1>Perp Planner<\/h1>/);
     assert.match(html, /href="#risk-calc"[^>]*><b>\[R\]<\/b> Perp Planner/);
+    assert.match(html, /href="#strategies"[^>]*><b>\[P\]<\/b> Arena/);
+    assert.doesNotMatch(html, />Paper trade</);
     assert.match(html, /Result/);
     assert.match(html, /P&amp;L at scenario price/);
     assert.match(html, /Estimated Liquidation Price/);
@@ -60,13 +63,25 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.match(tokens, /5 min/);
     assert.match(tokens, /15 min/);
     assert.match(tokens, /href="#strategies\/history"/);
+    assert.match(tokens, /href="#strategies\/rounds"/);
+    assert.match(tokens, /<h1>Arena<\/h1>/);
     globalThis.location.hash = '#strategies/history';
     const history = renderApp().replaceAll('<!-- -->', '');
     assert.match(history, /Trade history/);
-    assert.match(history, /2 completed trades/);
+    assert.match(history, /3 completed trades/);
+    assert.match(history, /BTC 5m round/);
+    assert.match(history, /50¢/);
+    assert.match(history, /Rounds have no OmniFi fee/);
     assert.ok(history.indexOf('ETH ↓ down') < history.indexOf('SOL ↑ up'));
     assert.match(history, /closed early/);
     assert.doesNotMatch(history, /enter arena/);
+    globalThis.location.hash = '#strategies/rounds';
+    const rounds = renderApp().replaceAll('<!-- -->', '');
+    assert.match(rounds, /Polymarket rounds via Jupiter/);
+    for (const asset of ['BTC', 'ETH', 'SOL', 'HYPE']) assert.match(rounds, new RegExp(`>${asset}</button>`));
+    assert.match(rounds, />5 min</);
+    assert.match(rounds, />15 min</);
+    assert.doesNotMatch(rounds, /enter arena/);
     globalThis.location.hash = '#strategies/SOL';
     const result = renderApp().replaceAll('<!-- -->', '');
     assert.match(result, /paper trade/);

@@ -179,7 +179,7 @@ function MarginBar({ margin, pnl, liquidated }) {
   </div>;
 }
 
-const views = { 'risk-calc': 'Perp Planner', strategies: 'Paper trade', 'lp-toolkit': 'LP Toolkit', watchlist: 'Watchlist' };
+const views = { 'risk-calc': 'Perp Planner', strategies: 'Arena', 'lp-toolkit': 'LP Toolkit', watchlist: 'Watchlist' };
 const networkName = 'Solana Mainnet';
 
 function App() {
@@ -355,7 +355,7 @@ function App() {
   const sideLabel = inputs.side === 'long' ? 'long' : 'short';
   const pairQuote = PRICE_SOURCES[inputs.priceSource]?.quote || 'USD';
   const leverageLabel = leverageNumber > 0 ? `${number(leverageNumber, 2)}×` : '—×';
-  // Hands the plan to Paper trade: pair in the path, side, leverage and margin in the query.
+  // Hands the plan to Arena: pair in the path, side, leverage and margin in the query.
   const paperHref = trade ? `#strategies/${inputs.symbol}?${new URLSearchParams({ side: inputs.side, lev: String(leverageNumber), margin: String(marginNumber) })}` : '#strategies';
   const fixFields = invalidFields.length ? invalidFields.join(', ') : 'the highlighted fields';
 
@@ -364,7 +364,7 @@ function App() {
     <header className="t-panel t-hdr">
       <nav className="t-nav" aria-label="Main menu">
         <a href="#risk-calc" aria-current={view === 'risk-calc' ? 'page' : undefined}><b>[R]</b> Perp Planner</a>
-        <a href="#strategies" aria-current={view === 'strategies' ? 'page' : undefined}><b>[P]</b> Paper trade</a>
+        <a href="#strategies" aria-current={view === 'strategies' ? 'page' : undefined}><b>[P]</b> Arena</a>
         <a href="#lp-toolkit" aria-current={view === 'lp-toolkit' ? 'page' : undefined}><b>[L]</b> LP Toolkit</a>
         <a href="#watchlist" aria-current={view === 'watchlist' ? 'page' : undefined}><b>[W]</b> Watchlist{watching > 0 && <span className="t-nav-count" aria-label={`, ${watching} ${watching === 1 ? 'pool' : 'pools'} watched`}>[{watching}]</span>}</a>
         <button type="button" onClick={() => setTheme(current => current === 'mono' ? 'violet' : 'mono')}><b>[T]</b> theme</button>
@@ -588,7 +588,7 @@ function App() {
           <div><span className="k">j / k</span> move funding row</div><div><span className="k">A</span> all contracts</div>
           <div><span className="k">p</span> practise this plan</div><div><span className="k">1–8</span> jump to panel</div>
           <div><span className="k">w</span> wallet</div><div><span className="k">T</span> theme</div>
-          <div><span className="k">paper:</span> Enter arena · u/d call</div><div><span className="k">paper:</span> m market · x close</div>
+          <div><span className="k">arena:</span> Enter arena · u/d call</div><div><span className="k">arena:</span> m market · x close</div>
           <div><span className="k">?</span> this help</div>
         </div>
       </div>

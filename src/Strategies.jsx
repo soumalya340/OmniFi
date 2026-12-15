@@ -4,6 +4,8 @@ import { useWallet } from '@solana/wallet-adapter-react';
 import { PERPS_URL, parsePerps } from './strategies.js';
 import { PAPER_START_BALANCE, PAPER_STORAGE_KEY, freshQuote, openPaperCall, paperNet, paperStats, settlePaperCalls } from './paperTrade.js';
 import { paperRequest, PaperWalletApprovalRequiredError } from './paperSync.js';
+import { roundsAwaitingResult, settleRounds } from './rounds.js';
+import Rounds from './Rounds.jsx';
 import { TOKENS } from './tokens.js';
 import { TradingViewEmbed } from './TradingViewChart.jsx';
 import { tradingViewChartUrl, tradingViewSymbol } from './tradingView.js';
@@ -138,9 +140,9 @@ function TradeHistory({ calls }) {
     .sort((a, b) => (b.settledAt || b.openedAt || 0) - (a.settledAt || a.openedAt || 0));
   return <Panel number="1" title="Trade history" info="Your settled paper calls, newest first, with entry, exit, why each closed (timer, stop loss, take profit or closed early) and the result after the 10% fee on winning calls." aside={`${settled.length} completed ${settled.length === 1 ? 'trade' : 'trades'}`}>
     {settled.length ? <div className="t-scroll"><table className="t-table paper-history"><thead><tr><th className="l">closed</th><th className="l">asset / call</th><th>margin</th><th>leverage</th><th>entry</th><th>exit</th><th>net P&amp;L</th><th className="l">result</th><th className="l">opened</th></tr></thead><tbody>
-      {settled.map(call => <tr key={call.id}><td className="l d">{tradeTime(call.settledAt)}</td><td className={`l ${call.direction === 'up' ? 'g' : 'r'}`}>{call.asset} {call.direction === 'up' ? '↑ up' : '↓ down'}</td><td>{amount(call.margin)}</td><td>{call.leverage}×</td><td>{price(call.entry)}</td><td>{price(call.exit)}</td><td className={call.pnl > 0 ? 'g' : call.pnl < 0 ? 'r' : 'd'}>{signed(call.pnl)}</td><td className="l"><span className={call.pnl > 0 ? 'g' : call.pnl < 0 ? 'r' : 'd'}>{call.pnl > 0 ? 'win' : call.pnl < 0 ? 'loss' : 'draw'}</span><span className="d"> · {call.reason || 'settled'}</span></td><td className="l d">{tradeTime(call.openedAt)}</td></tr>)}
+      {settled.map(call => call.kind === 'round' ? <tr key={call.id}><td className="l d">{tradeTime(call.settledAt)}</td><td className={`l ${call.direction === 'up' ? 'g' : 'r'}`}>{call.asset} {call.minutes}m round {call.direction === 'up' ? '↑ up' : '↓ down'}</td><td>{amount(call.margin)}</td><td>—</td><td>{Math.round(call.price * 100)}¢</td><td>{call.pnl > 0 ? 'won' : 'lost'}</td><td className={call.pnl > 0 ? 'g' : call.pnl < 0 ? 'r' : 'd'}>{signed(call.pnl)}</td><td className="l"><span className={call.pnl > 0 ? 'g' : call.pnl < 0 ? 'r' : 'd'}>{call.pnl > 0 ? 'win' : call.pnl < 0 ? 'loss' : 'draw'}</span><span className="d"> · {call.reason || 'settled'}</span></td><td className="l d">{tradeTime(call.openedAt)}</td></tr> : <tr key={call.id}><td className="l d">{tradeTime(call.settledAt)}</td><td className={`l ${call.direction === 'up' ? 'g' : 'r'}`}>{call.asset} {call.direction === 'up' ? '↑ up' : '↓ down'}</td><td>{amount(call.margin)}</td><td>{call.leverage}×</td><td>{price(call.entry)}</td><td>{price(call.exit)}</td><td className={call.pnl > 0 ? 'g' : call.pnl < 0 ? 'r' : 'd'}>{signed(call.pnl)}</td><td className="l"><span className={call.pnl > 0 ? 'g' : call.pnl < 0 ? 'r' : 'd'}>{call.pnl > 0 ? 'win' : call.pnl < 0 ? 'loss' : 'draw'}</span><span className="d"> · {call.reason || 'settled'}</span></td><td className="l d">{tradeTime(call.openedAt)}</td></tr>)}
     </tbody></table></div> : <div className="paper-history-empty"><strong>No completed trades yet.</strong><p className="t-note">Your settled paper calls will appear here with their entry, exit, and P&amp;L.</p><a className="t-link" href="#strategies">Choose an asset →</a></div>}
-    <p className="t-note">Paper trades are virtual. Net P&amp;L includes the 10% fee on profits.</p>
+    <p className="t-note">Paper trades are virtual. Net P&amp;L includes the 10% fee on profits. Rounds have no OmniFi fee.</p>
   </Panel>;
 }
 
@@ -149,6 +151,7 @@ export default function Strategies({ path = [], plan }) {
   const wallet = publicKey?.toBase58();
   const routeAsset = ASSETS.find(item => item.id === path[0]);
   const history = path[0] === 'history';
+  const roundsView = path[0] === 'rounds';
   const [selected, setSelected] = useState('SOL');
   const asset = routeAsset?.id || selected;
   const arena = !!routeAsset;
@@ -223,6 +226,26 @@ export default function Strategies({ path = [], plan }) {
   };
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   useEffect(() => { setPaper(previous => settlePaperCalls(previous, market.quotes, now)); }, [market.quotes, now]);
+  // Rounds settle from the prediction market's own result, polled after each round ends.
+  const awaitingKey = roundsAwaitingResult(paper.calls, now).map(call => `${call.upMarketId},${call.downMarketId}`).sort().join('|');
+  useEffect(() => {
+    if (!awaitingKey) return;
+    let active = true;
+    const check = async () => {
+      const results = {};
+      for (const pair of new Set(awaitingKey.split('|'))) {
+        try {
+          const response = await fetch(`/api/rounds?markets=${pair}`);
+          if (!response.ok) continue;
+          for (const market of (await response.json()).markets ?? []) results[market.marketId] = market;
+        } catch { /* try again on the next check */ }
+      }
+      if (active) setPaper(previous => settleRounds(previous, results, Date.now()));
+    };
+    check();
+    const timer = setInterval(check, 15_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [awaitingKey]);
 
   const enter = () => { location.hash = `strategies/${selected}`; window.scrollTo(0, 0); };
   const leave = () => { location.hash = 'strategies'; window.scrollTo(0, 0); };
@@ -241,7 +264,7 @@ export default function Strategies({ path = [], plan }) {
     const onKey = event => {
       if (event.altKey || event.ctrlKey || event.metaKey || /INPUT|TEXTAREA|SELECT|BUTTON|A/.test(event.target.tagName) || event.target.isContentEditable) return;
       const key = event.key;
-      if (!arena && !history) {
+      if (!arena && !history && !roundsView) {
         if (key === 'j' || key === 'ArrowDown' || key === 'k' || key === 'ArrowUp') { event.preventDefault(); setSelected(current => IDS[Math.max(0, Math.min(IDS.length - 1, IDS.indexOf(current) + (key === 'j' || key === 'ArrowDown' ? 1 : -1)))]); }
         if (key === 'ArrowLeft' || key === 'ArrowRight') { event.preventDefault(); setDuration(current => current === 5 ? 15 : 5); }
         if (key === 'Enter') enter();
@@ -261,16 +284,16 @@ export default function Strategies({ path = [], plan }) {
 
   return <div className="paper-page">
     <div className="t-intro">
-      <h1>Paper trade</h1>
+      <h1>Arena</h1>
       <p>Practice a price call with virtual money. Pick an asset, decide whether it will rise or fall, and set your amount and time. Review the result in your trade history; no real funds or orders are involved.</p>
     </div>
-    <div className="paper-modes"><span className="w">paper trade</span><span className="d">· {history ? 'review your completed calls' : 'pick an asset, call it up or down'}</span><span className="paper-balance">available <strong>{amount(paper.balance)}</strong> USDC</span></div>
+    <div className="paper-modes"><span className="w">paper trade</span><span className="d">· {history ? 'review your completed calls' : roundsView ? 'call a live 5 or 15 minute round' : 'pick an asset, call it up or down'}</span><span className="paper-balance">available <strong>{amount(paper.balance)}</strong> USDC</span></div>
     <div className="paper-record"><span className="g">{stats.wins} wins</span><span className="r">{stats.losses} losses</span><span className="d">{stats.draws} draws</span><span className={stats.netPnl >= 0 ? 'g' : 'r'}>net {signed(stats.netPnl)}</span><span className="d">· {wallet && syncReady === wallet ? 'saved to Neon' : 'saved on this device'}</span></div>
     {wallet && signMessage && syncReady === 'local' && <button type="button" className="t-link" onClick={syncNow}>Sync paper trades to cloud</button>}
     {syncError && <p className="t-note r" role="status">{syncError}</p>}
     {!arena ? <>
-      <nav className="paper-tabs" aria-label="Paper trade sections"><a href="#strategies" aria-current={!history ? 'page' : undefined}>Assets</a><a href="#strategies/history" aria-current={history ? 'page' : undefined}>History <span>{completedCount}</span></a></nav>
-      {history ? <TradeHistory calls={paper.calls} /> : <>
+      <nav className="paper-tabs" aria-label="Arena sections"><a href="#strategies" aria-current={!history && !roundsView ? 'page' : undefined}>Assets</a><a href="#strategies/rounds" aria-current={roundsView ? 'page' : undefined}>Rounds</a><a href="#strategies/history" aria-current={history ? 'page' : undefined}>History <span>{completedCount}</span></a></nav>
+      {history ? <TradeHistory calls={paper.calls} /> : roundsView ? <Rounds paper={paper} setPaper={setPaper} now={now} ready={!!syncReady} /> : <>
       <Panel number="1" title="Assets" info="Pick the asset to call. Each asset keeps its own chart, signals and open calls; prices come from Hyperliquid perpetual markets." aside="each asset has its own chart and paper calls">
         <div className="t-scroll"><table className="t-table paper-assets"><thead><tr><th className="l t-cur-col" /><th className="l">token <span className="d">[j/k]</span></th><th className="l">name</th><th>mark price</th><th>24h change</th><th className="l">trend</th></tr></thead>
           <tbody>{ASSETS.map(item => { const row = market.quotes[item.id]; return <tr key={item.id} className={selected === item.id ? 'sel' : ''} onClick={() => setSelected(item.id)} onDoubleClick={() => { setSelected(item.id); location.hash = `strategies/${item.id}`; }}>
