@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { WalletContext } from '@solana/wallet-adapter-react';
 import { renderToString } from 'react-dom/server';
 import { createServer } from 'vite';
 import { createServer as createHttpServer } from 'node:http';
@@ -25,7 +26,8 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
   });
   try {
     const { default: App } = await server.ssrLoadModule('/src/App.jsx');
-    const renderApp = () => renderToString(React.createElement(App));
+    const renderApp = () => renderToString(React.createElement(WalletContext.Provider,
+      { value: { wallets: [], wallet: null, publicKey: null, connected: false } }, React.createElement(App)));
     const html = renderApp();
     assert.match(html, /<h1>Perp Planner<\/h1>/);
     assert.match(html, /href="#risk-calc"[^>]*><b>\[R\]<\/b> Perp Planner/);

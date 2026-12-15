@@ -1,9 +1,9 @@
 import InfoButton from './InfoButton.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useIdentity } from './identity.jsx';
+import { useWallet } from '@solana/wallet-adapter-react';
 import { PERPS_URL, parsePerps } from './strategies.js';
 import { PAPER_START_BALANCE, PAPER_STORAGE_KEY, freshQuote, openPaperCall, paperNet, paperStats, settlePaperCalls } from './paperTrade.js';
-import { paperRequest } from './paperSync.js';
+import { paperRequest, PaperWalletApprovalRequiredError } from './paperSync.js';
 import { TOKENS } from './tokens.js';
 import { TradingViewEmbed } from './TradingViewChart.jsx';
 import { tradingViewChartUrl, tradingViewSymbol } from './tradingView.js';
@@ -29,13 +29,13 @@ function Panel({ number, title, info, aside, right, children, className = '' }) 
   </section>;
 }
 
-function readPaper(owner) {
+function readPaper(wallet) {
   try {
     const ownerKey = `${PAPER_STORAGE_KEY}-owner`;
-    let raw = localStorage.getItem(owner ? `${PAPER_STORAGE_KEY}-${owner}` : PAPER_STORAGE_KEY);
-    if (!raw && owner && (!localStorage.getItem(ownerKey) || localStorage.getItem(ownerKey) === owner)) {
+    let raw = localStorage.getItem(wallet ? `${PAPER_STORAGE_KEY}-${wallet}` : PAPER_STORAGE_KEY);
+    if (!raw && wallet && (!localStorage.getItem(ownerKey) || localStorage.getItem(ownerKey) === wallet)) {
       raw = localStorage.getItem(PAPER_STORAGE_KEY);
-      if (raw) localStorage.setItem(ownerKey, owner);
+      if (raw) localStorage.setItem(ownerKey, wallet);
     }
     const saved = JSON.parse(raw || 'null');
     if (saved && Number.isFinite(saved.balance) && saved.balance >= 0 && Array.isArray(saved.calls)) return saved;
@@ -145,11 +145,8 @@ function TradeHistory({ calls }) {
 }
 
 export default function Strategies({ path = [], plan }) {
-  const { configured, authenticated, id: userId, login, getToken } = useIdentity();
-  const owner = authenticated ? userId : '';
-  const tokenRef = useRef(getToken);
-  tokenRef.current = getToken;
-  const token = () => tokenRef.current();
+  const { publicKey, signMessage } = useWallet();
+  const wallet = publicKey?.toBase58();
   const routeAsset = ASSETS.find(item => item.id === path[0]);
   const history = path[0] === 'history';
   const [selected, setSelected] = useState('SOL');
@@ -170,7 +167,7 @@ export default function Strategies({ path = [], plan }) {
   const [syncReady, setSyncReady] = useState(null);
   const [syncError, setSyncError] = useState('');
   const saveQueue = useRef(Promise.resolve());
-  const cloudLoadedUser = useRef(null);
+  const cloudLoadedWallet = useRef(null);
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now);
   const market = useMarket();
@@ -189,35 +186,39 @@ export default function Strategies({ path = [], plan }) {
     let active = true;
     setSyncReady(null);
     setSyncError('');
-    if (!owner) { setPaper(readPaper()); setSyncReady('local'); return () => { active = false; }; }
-    paperRequest('GET', token).then(data => {
+    if (!wallet) { setPaper(readPaper()); setSyncReady('local'); return () => { active = false; }; }
+    if (!signMessage) { setSyncError('This wallet cannot sign messages, so trades are saved on this device only.'); setPaper(readPaper(wallet)); setSyncReady('local'); return () => { active = false; }; }
+    paperRequest('GET', publicKey, signMessage).then(data => {
       if (!active) return;
-      cloudLoadedUser.current = owner;
-      setPaper(data.state || readPaper(owner));
-      setSyncReady(owner);
-    }).catch(error => { if (active) { setPaper(readPaper(owner)); setSyncError(error.message); setSyncReady('local'); } });
+      cloudLoadedWallet.current = wallet;
+      setPaper(data.state || readPaper(wallet));
+      setSyncReady(wallet);
+    }).catch(error => { if (active) { setPaper(readPaper(wallet)); if (!(error instanceof PaperWalletApprovalRequiredError)) setSyncError(error.message); setSyncReady('local'); } });
     return () => { active = false; };
-  }, [owner]);
+  }, [wallet, publicKey, signMessage]);
   useEffect(() => {
     if (!syncReady) return;
-    try { localStorage.setItem(owner ? `${PAPER_STORAGE_KEY}-${owner}` : PAPER_STORAGE_KEY, JSON.stringify(paper)); } catch { /* storage may be unavailable */ }
-    if (syncReady !== owner) return;
+    try { localStorage.setItem(wallet ? `${PAPER_STORAGE_KEY}-${wallet}` : PAPER_STORAGE_KEY, JSON.stringify(paper)); } catch { /* storage may be unavailable */ }
+    if (syncReady !== wallet || !signMessage) return;
     const timer = setTimeout(() => {
-      saveQueue.current = saveQueue.current.catch(() => {}).then(() => paperRequest('PUT', token, paper))
-        .then(() => setSyncError('')).catch(error => setSyncError(error.message));
+      saveQueue.current = saveQueue.current.catch(() => {}).then(() => paperRequest('PUT', publicKey, signMessage, paper))
+        .then(() => setSyncError('')).catch(error => {
+          if (error instanceof PaperWalletApprovalRequiredError) setSyncReady('local');
+          else setSyncError(error.message);
+        });
     }, 300);
     return () => clearTimeout(timer);
-  }, [paper, syncReady, owner]);
+  }, [paper, syncReady, wallet, publicKey, signMessage]);
   const syncNow = () => {
-    if (!owner) return;
+    if (!wallet || !signMessage) return;
     setSyncError('');
-    const resumed = cloudLoadedUser.current === owner;
-    paperRequest(resumed ? 'PUT' : 'GET', token, resumed ? paper : undefined).then(data => {
+    const resumed = cloudLoadedWallet.current === wallet;
+    paperRequest(resumed ? 'PUT' : 'GET', publicKey, signMessage, resumed ? paper : undefined, { interactive: true }).then(data => {
       if (!resumed) {
-        cloudLoadedUser.current = owner;
-        setPaper(data.state || readPaper(owner));
+        cloudLoadedWallet.current = wallet;
+        setPaper(data.state || readPaper(wallet));
       }
-      setSyncReady(owner);
+      setSyncReady(wallet);
     }).catch(error => setSyncError(error.message));
   };
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
@@ -264,9 +265,8 @@ export default function Strategies({ path = [], plan }) {
       <p>Practice a price call with virtual money. Pick an asset, decide whether it will rise or fall, and set your amount and time. Review the result in your trade history; no real funds or orders are involved.</p>
     </div>
     <div className="paper-modes"><span className="w">paper trade</span><span className="d">· {history ? 'review your completed calls' : 'pick an asset, call it up or down'}</span><span className="paper-balance">available <strong>{amount(paper.balance)}</strong> USDC</span></div>
-    <div className="paper-record"><span className="g">{stats.wins} wins</span><span className="r">{stats.losses} losses</span><span className="d">{stats.draws} draws</span><span className={stats.netPnl >= 0 ? 'g' : 'r'}>net {signed(stats.netPnl)}</span><span className="d">· {owner && syncReady === owner ? 'saved to your account' : 'saved on this device'}</span></div>
-    {owner && syncReady === 'local' && <button type="button" className="t-link" onClick={syncNow}>Retry cloud sync</button>}
-    {!owner && configured && <button type="button" className="t-link" onClick={login}>Sign in to keep paper trades across devices</button>}
+    <div className="paper-record"><span className="g">{stats.wins} wins</span><span className="r">{stats.losses} losses</span><span className="d">{stats.draws} draws</span><span className={stats.netPnl >= 0 ? 'g' : 'r'}>net {signed(stats.netPnl)}</span><span className="d">· {wallet && syncReady === wallet ? 'saved to Neon' : 'saved on this device'}</span></div>
+    {wallet && signMessage && syncReady === 'local' && <button type="button" className="t-link" onClick={syncNow}>Sync paper trades to cloud</button>}
     {syncError && <p className="t-note r" role="status">{syncError}</p>}
     {!arena ? <>
       <nav className="paper-tabs" aria-label="Paper trade sections"><a href="#strategies" aria-current={!history ? 'page' : undefined}>Assets</a><a href="#strategies/history" aria-current={history ? 'page' : undefined}>History <span>{completedCount}</span></a></nav>

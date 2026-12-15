@@ -84,7 +84,7 @@ Open **Watchlist** (`#watchlist`, or press `W`) to compare up to four pools from
 
 ## Optional Solana wallet
 
-Select **Connect wallet** to choose a detected Solana Wallet Standard wallet, such as Phantom, Solflare or Backpack. Once connected, the header shows a shortened address. Open the wallet menu to disconnect. The app enables automatic reconnection. Connecting a wallet does not fund the paper balance or save positions.
+Select **Connect wallet** to choose a detected Solana Wallet Standard wallet, such as Phantom, Solflare or Backpack. Once connected, the header shows a shortened address. Open the wallet menu to disconnect. The app enables automatic reconnection. Connecting a wallet does not fund the paper balance or save positions. With `DATABASE_URL` set, paper trades sync to the connected wallet after it signs a free message (no transaction, no funds).
 
 ## Run locally
 
@@ -95,7 +95,7 @@ npm install
 npm run dev
 ```
 
-Open the URL printed by Vite. CoinGecko works without a key, subject to public API limits.
+Open the **Local** URL Vite prints (`http://localhost:5173`).
 
 ### Optional configuration
 
@@ -106,9 +106,8 @@ Copy `.env.example` to `.env` and set the variables you need. Restart Vite after
 | `COINGECKO_API_KEY` | Server-side CoinGecko Pro key. Also accepts `COINGECKO_PRO_API_KEY`. |
 | `COINGECKO_DEMO_API_KEY` | Server-side Demo key as an alternative to Pro |
 | `SOLANA_MAINNET_RPC_URL` | Optional server-side mainnet RPC for the header's latency reading. Defaults to `https://api.mainnet-beta.solana.com`, which only accepts server requests. |
-| `VITE_PRIVY_APP_ID` | Public Privy app id for sign-in. Leave empty to run as a guest. Allow your site's origin in the Privy dashboard. |
-| `PRIVY_APP_ID` | The same Privy app id, read by the server to verify sign-in tokens. |
-| `PRIVY_APP_SECRET` | Privy app secret, server-side only. Never give it a `VITE_` prefix. |
+| `DATABASE_URL` | Neon Postgres connection string, used to save paper trades for a connected wallet. |
+| `VITE_SOLANA_RPC_URL` | Optional public mainnet RPC for the browser wallet connection. Devnet and testnet URLs are ignored. |
 
 Keep CoinGecko keys on the server. Never give them a `VITE_` prefix or include them in client code.
 

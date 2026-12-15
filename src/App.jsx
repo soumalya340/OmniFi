@@ -11,7 +11,7 @@ import Watchlist from './Watchlist.jsx';
 import { useWatchlist } from './watchlist.js';
 import InfoButton from './InfoButton.jsx';
 import LpToolkit from './LpToolkit.jsx';
-import IdentityButton from './IdentityButton.jsx';
+import WalletButton from './WalletButton.jsx';
 import Wordmark from './Wordmark.jsx';
 import NetInfo from './NetInfo.jsx';
 
@@ -371,7 +371,7 @@ function App() {
         <button type="button" onClick={() => setHelpOpen(true)}><b>[?]</b> help</button>
       </nav>
       <div className="t-wordmark"><Wordmark /><span className="t-tag">{view === 'risk-calc' ? 'perp planner' : `perp planner · ${views[view].toLowerCase()}`}<br />estimates only · no orders placed</span></div>
-      <div className="t-hdr-r"><NetInfo name={networkName} /><IdentityButton /></div>
+      <div className="t-hdr-r"><NetInfo name={networkName} /><WalletButton /></div>
     </header>
 
     <main className="t-main">
@@ -587,7 +587,7 @@ function App() {
           <div><span className="k">v</span> tradingview / candles</div><div><span className="k">Esc</span> close help</div>
           <div><span className="k">j / k</span> move funding row</div><div><span className="k">A</span> all contracts</div>
           <div><span className="k">p</span> practise this plan</div><div><span className="k">1–8</span> jump to panel</div>
-          <div><span className="k">w</span> sign in</div><div><span className="k">T</span> theme</div>
+          <div><span className="k">w</span> wallet</div><div><span className="k">T</span> theme</div>
           <div><span className="k">paper:</span> Enter arena · u/d call</div><div><span className="k">paper:</span> m market · x close</div>
           <div><span className="k">?</span> this help</div>
         </div>

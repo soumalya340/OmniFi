@@ -10,10 +10,6 @@ import { poolHistoryResponse } from './server/poolHistory.js';
 import { paperTradesResponse } from './server/paperTrades.js';
 
 export default defineConfig(({ mode }) => {
-  const privy = loadEnv(mode, process.cwd(), ['PRIVY_APP_SECRET', 'VITE_PRIVY_APP_ID']);
-  if (privy.VITE_PRIVY_APP_ID && privy.VITE_PRIVY_APP_ID === privy.PRIVY_APP_SECRET) {
-    throw new Error('VITE_PRIVY_APP_ID must be the public Privy App ID, not PRIVY_APP_SECRET.');
-  }
   return {
   optimizeDeps: { entries: ['index.html'] },
   plugins: [tailwindcss(), {
