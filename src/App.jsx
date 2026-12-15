@@ -185,7 +185,6 @@ function App() {
   const fullChart = tvSymbol ? tradingViewChartUrl(tvSymbol) : 'https://www.tradingview.com/';
 
   useEffect(() => { document.documentElement.dataset.theme = `terminal-${theme}`; try { localStorage.setItem(THEME_KEY, theme); } catch {} }, [theme]);
-  useEffect(() => { document.title = `${views[view]} | OmniFi`; }, [view]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(inputs)); } catch {} }, [inputs]);
   useEffect(() => {
     const syncView = () => { setHash(location.hash); };
