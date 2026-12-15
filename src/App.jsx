@@ -539,8 +539,6 @@ function App() {
         </Panel>
       </>}
 
-        </Panel>
-      </div>
       <details className="t-details t-market" open={marketOpen} onToggle={event => setMarketOpen(event.currentTarget.open)}>
         <summary>market context <span className="d">· chart, news, funding</span></summary>
         <CandleChart asset={inputs.symbol} source={inputs.priceSource} onSourceChange={value => update('priceSource', value)} liquidation={shown?.liquidation} />
@@ -567,6 +565,8 @@ function App() {
             <div><span className="w">liquidation</span> assumes isolated margin, 0.5% maintenance <span className="d">· exchange rules can differ</span></div>
             <div className="t-go"><a href="https://www.binance.com/en/support/faq/detail/3a55a23768cb416fb404f06ffedde4b2" target="_blank" rel="noreferrer">p&amp;l reference ↗</a><a href="https://www.bybit.com/en/help-center/article/UTA-Trading-Rules-Liquidation-Process" target="_blank" rel="noreferrer">liquidation reference ↗</a></div>
           </div>
+        </Panel>
+      </div>
       </>}
     </main>
 

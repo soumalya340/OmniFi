@@ -7,7 +7,8 @@ function client(env) {
   return clients.get(key);
 }
 
-export const identityConfigured = env => !!(env.PRIVY_APP_ID && env.PRIVY_APP_SECRET);
+// A Privy app id is a short public id (about 25 characters); the secret is much longer. Refuse a swapped or malformed pair.
+export const identityConfigured = env => !!(env.PRIVY_APP_SECRET && /^[a-z0-9]{20,32}$/i.test(env.PRIVY_APP_ID || ''));
 
 // Returns the Privy user id for a valid "Authorization: Bearer <access token>" header, or null.
 // The app secret stays on the server; `verify` is injectable for tests.
