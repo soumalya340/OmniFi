@@ -96,7 +96,7 @@ function ResultsSkeleton({ pair, startedAt }) {
 
 function WatchButton({ pool, watchlist }) {
   const key = poolKey({ network: pool.chain, address: pool.address });
-  if (watchlist.has(key)) return <button type="button" className="toolkit-watch is-on" onClick={() => watchlist.remove(key)} aria-label={`Remove ${pool.pair} on ${pool.dex} from watchlist`}>✓ watching</button>;
+  if (watchlist.has(key)) return <button type="button" className="toolkit-watch is-on" onClick={() => watchlist.remove(key)} aria-label={`Remove ${pool.pair} on ${pool.dex} from watchlist`}>watching</button>;
   return <button type="button" className="toolkit-watch" disabled={watchlist.full} title={watchlist.full ? `Watchlist is full (${MAX_POOLS} pools)` : undefined}
     onClick={() => watchlist.add({ network: pool.chain, address: pool.address, label: pool.pair })} aria-label={`Add ${pool.pair} on ${pool.dex} to watchlist`}>+ watch</button>;
 }

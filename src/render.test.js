@@ -42,7 +42,7 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.match(html, /open full chart/);
     assert.match(html, /chart by TradingView/);
     assert.ok(html.indexOf('Market chart') < html.indexOf('Trade setup'));
-    assert.match(html, /Coming later/);
+    assert.match(html, /coming later/i);
     assert.match(html, /Increase leverage/);
     assert.doesNotMatch(html, /Leverage presets/);
     assert.match(html, /href="#strategies"/);

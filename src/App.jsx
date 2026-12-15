@@ -272,7 +272,7 @@ function App() {
         <Panel title={<h2><K>w</K> Wallet</h2>} infoLabel="Wallet" info={<>Connect a Solana wallet with <b className="k">[w]</b>. Risk Calc never asks it to sign anything or places orders; the wallet only identifies you for paper trades.</>}>
           <div>{connected && publicKey ? <><span className="c">{shortAddress(publicKey.toBase58())}</span> <span className="d">connected · {wallet?.adapter.name}</span></>
             : <><span className="d">not connected ·</span> <button type="button" className="t-link" onClick={() => document.querySelector('.wallet-btn')?.click()}>connect a Solana wallet</button></>}</div>
-          <div><span className="k">Status</span>&nbsp;&nbsp; Ready. <span className="d">Planning tool, estimates only, no orders placed.</span></div>
+          <div><span className="k">Status</span>&nbsp;&nbsp; Ready <span className="d">· planning tool, estimates only, no orders placed</span></div>
         </Panel>
         <Panel title={<h2><K>g</K> Go</h2>} infoLabel="Go" info={<>Pick the pair to plan (<b className="k">[/]</b> jumps here); the chart, live price and every panel follow it. Shortcuts: <b className="k">[P]</b> opens Paper trade to practise this idea, <b className="k">[c]</b> copies a link that reopens this exact setup, and <b className="k">[o]</b> opens the full TradingView chart in a new tab.</>}>
           <div className="t-go-pair">
@@ -355,7 +355,7 @@ function App() {
 
           <div className="t-hr" />
           <details className="t-details" open={advancedOpen} onToggle={event => setAdvancedOpen(event.currentTarget.open)}>
-            <summary><span className="k">[a]</span> advanced controls <span className="y">· Coming later</span></summary>
+            <summary><span className="k">[a]</span> advanced controls <span className="d">· coming later</span></summary>
             <p className="t-note">Take profit, stop loss and trading costs are kept for a future update. They do not affect the current P&amp;L.</p>
             <div className="t-grid t-pair t-disabled">
               <Fld disabled label="take profit" name="target" value={inputs.target} onChange={update} unit="USDC" />
