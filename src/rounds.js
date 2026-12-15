@@ -3,6 +3,7 @@
 export function roundRefusal(state, round, direction, stake, now) {
   if (!round?.open) return 'No open round right now.';
   if (now >= round.endsAt) return 'This round has ended. Wait for the next one.';
+  if (!Number.isFinite(round.fetchedAt) || now - round.fetchedAt > 12_000) return 'Prices are out of date. Wait for a refresh.';
   const price = round[direction]?.buy;
   if (!Number.isFinite(price) || price < 0.01 || price > 0.99) return 'This side has no tradable price right now.';
   if (!Number.isFinite(stake) || stake < 1 || stake > state.balance) return 'Stake must be between $1 and your available paper balance.';

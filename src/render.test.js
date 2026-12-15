@@ -13,6 +13,7 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
   const paperHistory = { balance: 10005, calls: [
     { id: 'older', asset: 'SOL', direction: 'up', margin: 50, leverage: 2, entry: 50, exit: 50.5, openedAt: 1730000000000, settledAt: 1730000300000, status: 'settled', pnl: 0.9, reason: 'timer' },
     { id: 'newer', asset: 'ETH', direction: 'down', margin: 40, leverage: 3, entry: 3000, exit: 3010, openedAt: 1730100000000, settledAt: 1730100300000, status: 'settled', pnl: -0.4, reason: 'closed early' },
+    { id: 'round-open', kind: 'round', asset: 'BTC', minutes: 5, direction: 'up', margin: 10, price: 0.5, contracts: 20, eventId: 'POLY-1', upMarketId: 'POLY-1-0', downMarketId: 'POLY-1-1', status: 'open', openedAt: 1730300000000, expiresAt: 1730300300000 },
     { id: 'round1', kind: 'round', asset: 'BTC', minutes: 5, direction: 'up', margin: 25, price: 0.5, contracts: 50, status: 'settled', pnl: 25, winner: 'up', reason: 'round result', openedAt: 1730200000000, settledAt: 1730200300000, expiresAt: 1730200300000 },
   ] };
   globalThis.localStorage = { getItem: key => key === 'omnifi-perp-calculator-v1' ? JSON.stringify(saved) : key === 'omnifi-paper-calls-v1' ? JSON.stringify(paperHistory) : null, setItem: () => {} };
@@ -95,6 +96,7 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.match(result, /coming soon/);
     assert.doesNotMatch(result, /Bollinger 20|run strategy|Strategy session/);
     assert.match(result, /aria-label="Leverage"/);
+    assert.doesNotMatch(result, /undefined|Your calls/);
     assert.equal(result.match(/<nav[^]*?<\/nav>/)[0].match(/<a /g).length, 4);
     assert.match(result, /href="#lp-toolkit"[^>]*><b>\[L\]<\/b> LP Toolkit/);
     assert.match(result, /Solana Mainnet/);

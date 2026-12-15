@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openRound, roundRefusal, roundsAwaitingResult, settleRounds } from './rounds.js';
 
-const round = { eventId: 'POLY-1', asset: 'BTC', minutes: 5, startsAt: 0, endsAt: 300_000, open: true,
+const round = { fetchedAt: 0, eventId: 'POLY-1', asset: 'BTC', minutes: 5, startsAt: 0, endsAt: 300_000, open: true,
   up: { marketId: 'POLY-7-0', buy: 0.5, sell: 0.49 }, down: { marketId: 'POLY-7-1', buy: 0.52, sell: 0.5 } };
 const state = { balance: 100, calls: [] };
 const opened = () => openRound(state, round, 'up', 25, 1000);
@@ -57,4 +57,12 @@ test('roundsAwaitingResult lists only ended open round calls', () => {
   assert.deepEqual(roundsAwaitingResult(withLeveraged.calls, 300_000).map(call => call.direction), ['up']);
   const settled = settleRounds(next, { 'POLY-7-0': { result: 'yes' } }, 400_000);
   assert.deepEqual(roundsAwaitingResult(settled.calls, 400_000), []);
+});
+
+test('stakes are refused when prices are more than 12 seconds old', () => {
+  const fresh = { ...round, fetchedAt: 100_000 };
+  assert.equal(roundRefusal(state, fresh, 'up', 25, 112_000), null);
+  assert.equal(roundRefusal(state, fresh, 'up', 25, 112_001), 'Prices are out of date. Wait for a refresh.');
+  assert.equal(roundRefusal(state, { ...round, fetchedAt: undefined }, 'up', 25, 1000), 'Prices are out of date. Wait for a refresh.');
+  assert.equal(openRound(state, fresh, 'up', 25, 120_000), state);
 });

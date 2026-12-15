@@ -179,7 +179,7 @@ export default function Strategies({ path = [], plan }) {
   const chartUrl = tradingViewChartUrl(chartSymbol);
   const candleState = useCandles(asset, frame, arena);
   const signals = useMemo(() => signalsFrom(candleState.candles), [candleState.candles]);
-  const openCalls = paper.calls.filter(call => call.status === 'open');
+  const openCalls = paper.calls.filter(call => call.status === 'open' && call.kind !== 'round');
   const callMargin = Number(margin);
   const canCall = !!syncReady && freshQuote(quote, now) && callMargin >= .5 && callMargin <= paper.balance;
   const stats = paperStats(paper.calls);
@@ -243,7 +243,7 @@ export default function Strategies({ path = [], plan }) {
       if (active) setPaper(previous => settleRounds(previous, results, Date.now()));
     };
     check();
-    const timer = setInterval(check, 15_000);
+    const timer = setInterval(check, 30_000);
     return () => { active = false; clearInterval(timer); };
   }, [awaitingKey]);
 

@@ -1,6 +1,8 @@
-import { test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeRound, roundsResponse } from './rounds.js';
+import { clearRoundsCache, normalizeRound, roundsResponse } from './rounds.js';
+
+beforeEach(() => clearRoundsCache());
 
 const market = (title, id, buy, sell, extra = {}) => ({
   provider: 'polymarket', marketId: id, title, status: 'open', result: null, closeTime: 1797366000,
@@ -45,6 +47,7 @@ test('asset query pages through live events and picks the soonest open round', a
   assert.equal(urls[0].searchParams.get('includeMarkets'), 'true');
   assert.equal(urls.length, 2);
   assert.deepEqual(keys, ['k1', 'k1']);
+  clearRoundsCache();
   const keyless = [];
   await roundsResponse('/api/rounds?asset=ETH&minutes=5', {}, async (url, options) => { keyless.push(options?.headers?.['x-api-key']); return Response.json({ data: [], pagination: { hasNext: false } }); });
   assert.deepEqual(keyless, [undefined]);
@@ -69,6 +72,7 @@ test('upstream errors are sanitized', async () => {
   const busy = await roundsResponse('/api/rounds?asset=SOL&minutes=15', {}, async () => new Response('slow down', { status: 429 }));
   assert.equal(busy.status, 503);
   assert.equal((await busy.json()).error, 'Prediction markets are busy. Try again shortly.');
+  clearRoundsCache();
   const failed = await roundsResponse('/api/rounds?asset=HYPE&minutes=15', {}, async () => { throw Error('secret'); });
   assert.equal(failed.status, 502);
   assert.doesNotMatch(await failed.text(), /secret/);
@@ -78,5 +82,46 @@ test('identical requests share one upstream call', async () => {
   let calls = 0;
   const fetchImpl = async () => { calls++; return Response.json({ data: [], pagination: { hasNext: false } }); };
   await Promise.all([roundsResponse('/api/rounds?asset=HYPE&minutes=5', {}, fetchImpl), roundsResponse('/api/rounds?asset=HYPE&minutes=5', {}, fetchImpl)]);
+  assert.equal(calls, 1);
+});
+
+test('every asset and length shares one paged event list, stamped with when it was read', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  let calls = 0;
+  const fetchImpl = async () => { calls++; return Response.json({ data: [event({ closeTime: now + 60 }), event({ name: 'Ethereum', tag: '15m', closeTime: now + 600, n: 4 })], pagination: { hasNext: false } }); };
+  const btc = await (await roundsResponse('/api/rounds?asset=BTC&minutes=5', {}, fetchImpl, () => 5_000)).json();
+  const eth = await (await roundsResponse('/api/rounds?asset=ETH&minutes=15', {}, fetchImpl, () => 6_000)).json();
+  assert.equal(calls, 1);
+  assert.equal(btc.round.fetchedAt, 5_000);
+  assert.equal(eth.round.asset, 'ETH');
+  assert.equal(eth.round.fetchedAt, 5_000);
+  assert.equal(btc.round.ageMs, 0);
+  assert.equal(eth.round.ageMs, 1_000);
+});
+
+test('an upstream error serves the last good list and waits 15 seconds before retrying', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  let calls = 0;
+  let fail = false;
+  const fetchImpl = async () => { calls++; return fail ? new Response('slow down', { status: 429 }) : Response.json({ data: [event({ closeTime: now + 600 })], pagination: { hasNext: false } }); };
+  const at = t => roundsResponse('/api/rounds?asset=BTC&minutes=5', {}, fetchImpl, () => t);
+  await at(0);
+  fail = true;
+  const stale = await at(6_000);
+  assert.equal(stale.status, 200);
+  assert.equal((await stale.json()).round.fetchedAt, 0);
+  assert.equal(calls, 2);
+  await at(20_000);
+  assert.equal(calls, 2);
+  await at(21_001);
+  assert.equal(calls, 3);
+});
+
+test('an upstream error with no earlier data is cached for 15 seconds', async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls++; return new Response('slow down', { status: 429 }); };
+  const at = t => roundsResponse('/api/rounds?asset=BTC&minutes=5', {}, fetchImpl, () => t);
+  assert.equal((await at(0)).status, 503);
+  assert.equal((await at(10_000)).status, 503);
   assert.equal(calls, 1);
 });

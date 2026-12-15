@@ -17,7 +17,9 @@ function useRound(asset, minutes) {
         const response = await fetch(`/api/rounds?asset=${asset}&minutes=${minutes}`);
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.error || 'Prediction markets are unavailable.');
-        if (active) setState({ key, round: body.round ?? null, error: '' });
+        // Re-stamp with this device's clock, so price age does not depend on server clock skew.
+        const round = body.round ? { ...body.round, fetchedAt: Date.now() - Math.max(0, Number(body.round.ageMs) || 0) } : null;
+        if (active) setState({ key, round, error: '' });
       } catch (error) { if (active) setState(previous => ({ ...previous, key, error: error.message })); }
     };
     load();
