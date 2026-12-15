@@ -106,7 +106,9 @@ Copy `.env.example` to `.env` and set the variables you need. Restart Vite after
 | `COINGECKO_API_KEY` | Server-side CoinGecko Pro key. Also accepts `COINGECKO_PRO_API_KEY`. |
 | `COINGECKO_DEMO_API_KEY` | Server-side Demo key as an alternative to Pro |
 | `SOLANA_MAINNET_RPC_URL` | Optional server-side mainnet RPC for the header's latency reading. Defaults to `https://api.mainnet-beta.solana.com`, which only accepts server requests. |
-| `VITE_SOLANA_RPC_URL` | Browser-visible Solana mainnet RPC endpoint. Defaults to `https://api.mainnet-beta.solana.com`. OmniFi runs on mainnet only, so a devnet or testnet URL is ignored. |
+| `VITE_PRIVY_APP_ID` | Public Privy app id for sign-in. Leave empty to run as a guest. Allow your site's origin in the Privy dashboard. |
+| `PRIVY_APP_ID` | The same Privy app id, read by the server to verify sign-in tokens. |
+| `PRIVY_APP_SECRET` | Privy app secret, server-side only. Never give it a `VITE_` prefix. |
 
 Keep CoinGecko keys on the server. Never give them a `VITE_` prefix or include them in client code.
 

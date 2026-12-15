@@ -341,7 +341,7 @@ function App() {
       if (key === '-') setLeverage(Number(inputs.leverage) - 1);
       if (key === '0') { stopSeeding(); setScenario(null); }
       if (/^[1-8]$/.test(key)) {
-        if (Number(key) >= 6) setMarketOpen(true);
+        if (Number(key) >= 4 && Number(key) <= 6) setMarketOpen(true);
         window.setTimeout(() => document.getElementById(`panel-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
       }
       if (key === 'ArrowLeft' || key === 'ArrowRight') { event.preventDefault(); nudgeScenario(key === 'ArrowRight' ? 1 : -1); }
@@ -539,25 +539,6 @@ function App() {
         </Panel>
       </>}
 
-      <div className="t-grid t-g2">
-        {trade && <Panel id="panel-4" title={<h2><K>4</K> Target a liquidation price</h2>} infoLabel="Target a liquidation price" info={<>Work backwards: enter the price where you would accept being liquidated and this estimates the highest leverage that keeps liquidation at or beyond it. Round down, since exchange rules and fees can move the real level.</>}>
-          <p className="d t-lead">Find the leverage that puts the estimated liquidation at your chosen price.</p>
-          <div className="t-grid t-pair">
-            <Fld label="desired liquidation" name="desiredLiquidation" value={inputs.desiredLiquidation} onChange={update} unit="USDC" error={errors.desiredLiquidation} min="0" />
-            <div>
-              <div className="d">estimated leverage</div>
-              <div className={`t-mid num ${trade.requiredLeverage ? 'w' : 'd'}`}>{trade.requiredLeverage ? `${number(trade.requiredLeverage, 1)}×` : '—'}</div>
-              <p className="t-note">{trade.requiredLeverage ? `round down to ${Math.floor(trade.requiredLeverage)}× to keep the liquidation at or beyond ${plainPrice(trade.desired)}` : <><span className="y">!</span> pick a price on the liquidation side of entry ({trade.direction === 1 ? 'below' : 'above'} {plainPrice(trade.entry)}) reachable within 1–{MAX_LEVERAGE}×</>}</p>
-            </div>
-          </div>
-        </Panel>}
-        <Panel id="panel-5" title={<h2><K>5</K> How it works</h2>} infoLabel="How it works" info={<>The formulas behind every number on this page, with links to exchange references. Trading fees and funding are left out of P&amp;L.</>}>
-          <div className="t-formulas">
-            <div><span className="w">position</span> = margin × leverage · <span className="w">qty</span> = position ÷ entry</div>
-            <div><span className="w">p&amp;l</span> = direction × (scenario − entry) × qty <span className="d">· costs excluded</span></div>
-            <div><span className="w">liquidation</span> assumes isolated margin, 0.5% maintenance <span className="d">· exchange rules can differ</span></div>
-            <div className="t-go"><a href="https://www.binance.com/en/support/faq/detail/3a55a23768cb416fb404f06ffedde4b2" target="_blank" rel="noreferrer">p&amp;l reference ↗</a><a href="https://www.bybit.com/en/help-center/article/UTA-Trading-Rules-Liquidation-Process" target="_blank" rel="noreferrer">liquidation reference ↗</a></div>
-          </div>
         </Panel>
       </div>
       <details className="t-details t-market" open={marketOpen} onToggle={event => setMarketOpen(event.currentTarget.open)}>
@@ -566,6 +547,26 @@ function App() {
         <MoveNote key={`move-${inputs.symbol}`} asset={inputs.symbol} />
         <PerpMarkets key={`perps-${inputs.symbol}`} asset={inputs.symbol} side={inputs.side} />
       </details>
+
+      <div className="t-grid t-g2">
+        <Panel id="panel-7" title={<h2><K>7</K> Target a liquidation price</h2>} infoLabel="Target a liquidation price" info={<>Work backwards: enter a price and estimate the leverage that would put liquidation near it. Exchange rules and fees can move the real level.</>}>
+          <p className="d t-lead">Find the leverage that puts the estimated liquidation at your chosen price.</p>
+          <div className="t-grid t-pair">
+            <Fld label="desired liquidation" name="desiredLiquidation" value={inputs.desiredLiquidation} onChange={update} unit="USDC" error={errors.desiredLiquidation} min="0" />
+            <div>
+              <div className="d">estimated leverage</div>
+              <div className={`t-mid num ${trade?.requiredLeverage ? 'w' : 'd'}`}>{trade?.requiredLeverage ? `${number(trade.requiredLeverage, 1)}×` : '—'}</div>
+              <p className="t-note">{!trade ? 'Complete the trade setup to see an estimated leverage.' : trade.requiredLeverage ? `round down to ${Math.floor(trade.requiredLeverage)}× to keep the liquidation at or beyond ${plainPrice(trade.desired)}` : <><span className="y">!</span> pick a price on the liquidation side of entry ({trade.direction === 1 ? 'below' : 'above'} {plainPrice(trade.entry)}) reachable within 1–{MAX_LEVERAGE}×</>}</p>
+            </div>
+          </div>
+        </Panel>
+        <Panel id="panel-8" title={<h2><K>8</K> How it works</h2>} infoLabel="How it works" info={<>The formulas behind every number on this page, with links to exchange references. Trading fees and funding are left out of P&amp;L.</>}>
+          <div className="t-formulas">
+            <div><span className="w">position</span> = margin × leverage · <span className="w">qty</span> = position ÷ entry</div>
+            <div><span className="w">p&amp;l</span> = direction × (scenario − entry) × qty <span className="d">· costs excluded</span></div>
+            <div><span className="w">liquidation</span> assumes isolated margin, 0.5% maintenance <span className="d">· exchange rules can differ</span></div>
+            <div className="t-go"><a href="https://www.binance.com/en/support/faq/detail/3a55a23768cb416fb404f06ffedde4b2" target="_blank" rel="noreferrer">p&amp;l reference ↗</a><a href="https://www.bybit.com/en/help-center/article/UTA-Trading-Rules-Liquidation-Process" target="_blank" rel="noreferrer">liquidation reference ↗</a></div>
+          </div>
       </>}
     </main>
 

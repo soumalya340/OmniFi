@@ -1089,6 +1089,11 @@
   resolved "https://registry.npmjs.org/@sindresorhus/merge-streams/-/merge-streams-4.0.0.tgz"
   integrity sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ==
 
+"@solana-program/memo@^0.16.0":
+  version "0.16.0"
+  resolved "https://registry.npmjs.org/@solana-program/memo/-/memo-0.16.0.tgz"
+  integrity sha512-6lFy3qfJ/kWfvnc3rI5goHDLdQdWp1BSdK3Dyi00RnEqvkGGtxr2fHYqU70wwdU6EhMjViFwh5YNqHIFmKD/3w==
+
 "@solana-program/system@^0.14.0":
   version "0.14.1"
   resolved "https://registry.npmjs.org/@solana-program/system/-/system-0.14.1.tgz"
@@ -1105,6 +1110,13 @@
   integrity sha512-X9dsvbh+VDq4SuCfvxn95P1DCvtBYHJOBiVmgBJMfW8l/lp8uSwEhy9IurpcdltnGi5kNIkCm4sk4YOXKAMiCw==
   dependencies:
     "@solana-program/system" "^0.14.0"
+
+"@solana-program/token@^0.19.0":
+  version "0.19.0"
+  resolved "https://registry.npmjs.org/@solana-program/token/-/token-0.19.0.tgz"
+  integrity sha512-qvFbdMUNkMZCrb0h54Tsyz5BapmUq6KiGJXfUbaZA/FNhjKxwtwulFd/56jBJCGRAOJzDOxth8ZvvDW23Xfpjg==
+  dependencies:
+    "@solana-program/system" "^0.16.0"
 
 "@solana/accounts@8.6.0":
   version "8.6.0"

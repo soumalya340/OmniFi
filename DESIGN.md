@@ -180,7 +180,7 @@ Weights are 400 and 500 only. Hierarchy comes from size and ink: Paper White, th
 
 - The shell fills the window with 16px 24px padding (16px 12px under 760px). It's desktop-first and keeps full width.
 - Panels stack 16px apart, and grid gaps are 16px. Rows of two use `1fr 1fr`. Trade setup uses `minmax(360px, .85fr) 1.6fr`.
-- Risk Calc reads in task order: [1] Trade setup and [2] Result come first, so the answer sits in the first viewport. [3] Leverage comparison, [4] Target a liquidation price and [5] How it works follow. [6] Market chart, [7] the move note and [8] Perp funding sit in a collapsible market-context group (closed by default on phones). Panel numbers match the `1`–`8` jump keys; 6–8 open the group first.
+- Risk Calc reads in task order: [1] Trade setup and [2] Result come first, so the answer sits in the first viewport. [3] Leverage comparison follows. [4] Market chart, [5] the move note and [6] Perp funding sit in a collapsible market-context group (closed by default on phones). [7] Target a liquidation price and [8] How it works close the page. Panel numbers match the `1`–`8` jump keys; 4–6 open the group first.
 - Panel padding is 24px at the top (clearing the title in the rule), 20px at the sides and 20px at the bottom.
 - Rows inside panels are 12px apart. Section breaks are 16px dashed rules. Stat rows are split by dashed rules with 12px vertical padding.
 - Table cells are 4px 12px with a 24px line height. Header cells are 8px 12px.

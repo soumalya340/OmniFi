@@ -118,6 +118,8 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     const waitingHtml = renderApp();
     assert.match(waitingHtml, /Live market source/);
     assert.match(waitingHtml, /Waiting for a market quote/);
+    assert.match(waitingHtml, /Target a liquidation price/);
+    assert.match(waitingHtml, /How it works/);
   } finally {
     await server.close();
     httpServer.close();
