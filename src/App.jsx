@@ -8,6 +8,7 @@ import PerpMarkets from './PerpMarkets.jsx';
 import MoveNote from './MoveNote.jsx';
 import Strategies from './Strategies.jsx';
 import Lp from './Lp.jsx';
+import LpToolkit from './LpToolkit.jsx';
 import WalletButton from './WalletButton.jsx';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -163,7 +164,7 @@ function PriceLadder({ trade, scenarioPrice, scenarioTone }) {
   </div>;
 }
 
-const views = { 'risk-calc': 'Risk Calc', strategies: 'Strategies', lp: 'LP management' };
+const views = { 'risk-calc': 'Risk Calc', strategies: 'Strategies', lp: 'LP management', 'lp-toolkit': 'LP Toolkit' };
 
 function App() {
   const [inputs, setInputs] = useState(readInitial);
@@ -248,7 +249,7 @@ function App() {
     </nav>
 
     <main className="main-content">
-      {view === 'strategies' ? <Strategies path={path} /> : view === 'lp' ? <Lp path={path} /> : <>
+      {view === 'strategies' ? <Strategies path={path} /> : view === 'lp' ? <Lp path={path} /> : view === 'lp-toolkit' ? <LpToolkit /> : <>
       <section className="hero flex flex-wrap items-center justify-between gap-4" id="risk-calc"><div><h1>Plan your perp position</h1><p>Set your trade, move the price, and see how your margin changes</p></div>
         <a className={buttonVariants({ variant: 'outline', size: 'lg' })} href="#strategies">Paper trade a strategy <ArrowUpRight data-icon="inline-end" /></a>
       </section>

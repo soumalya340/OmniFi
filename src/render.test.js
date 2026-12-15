@@ -55,7 +55,8 @@ test('OmniFi renders the calculator, strategy flow and LP management through Vit
     for (const label of ['5 min', '15 min', '30 min', '1 hour', '24 hours']) assert.match(result, new RegExp(label));
     assert.match(result, /Loading 15 min SOL candles/);
     assert.match(result, /aria-label="Leverage"/);
-    assert.equal(result.match(/<nav[^]*?<\/nav>/)[0].match(/<a /g).length, 3);
+    assert.equal(result.match(/<nav[^]*?<\/nav>/)[0].match(/<a /g).length, 4);
+    assert.match(result, /href="#lp-toolkit"[^>]*>LP Toolkit/);
     assert.match(result, /href="#lp"[^>]*>LP management/);
     globalThis.location.hash = '#lp';
     const pools = renderApp().replaceAll('<!-- -->', '');
