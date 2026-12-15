@@ -6,7 +6,7 @@ import { renderToString } from 'react-dom/server';
 import { createServer } from 'vite';
 import { createServer as createHttpServer } from 'node:http';
 
-test('OmniFi renders the calculator, strategy flow and paper trading routes through Vite', async () => {
+test('OmniFi renders the calculator, strategy flow and watchlist through Vite', async () => {
   const originalStorage = globalThis.localStorage;
   const originalLocation = globalThis.location;
   let saved = { priceMode: 'manual' };
@@ -33,6 +33,7 @@ test('OmniFi renders the calculator, strategy flow and paper trading routes thro
     assert.match(html, /Scenario price slider/);
     assert.match(html, /Market chart/);
     assert.match(html, /BINANCE%3ASOLUSDC/);
+    assert.match(html, /open full chart/);
     assert.match(html, /chart by TradingView/);
     assert.ok(html.indexOf('Market chart') < html.indexOf('Trade setup'));
     assert.match(html, /Coming later/);
@@ -55,16 +56,24 @@ test('OmniFi renders the calculator, strategy flow and paper trading routes thro
     for (const label of ['5 min', '15 min', '30 min', '1 hour', '24 hours']) assert.match(result, new RegExp(label));
     assert.match(result, /Loading 15 min SOL candles/);
     assert.match(result, /aria-label="Leverage"/);
+    assert.equal(result.match(/<nav[^]*?<\/nav>/)[0].match(/<a /g).length, 4);
+    assert.match(result, /href="#lp-toolkit"[^>]*><b>\[L\]<\/b> LP Toolkit/);
+    assert.match(result, /Solana Mainnet/);
+    assert.doesNotMatch(result, /Devnet|Testnet/);
+    assert.match(result, /href="#watchlist"[^>]*><b>\[W\]<\/b> Watchlist/);
+    assert.doesNotMatch(result, /LP management|href="#lp"/);
+    globalThis.location.hash = '#watchlist';
+    const watchlist = renderApp().replaceAll('<!-- -->', '');
+    assert.match(watchlist, /Add a pool/);
+    assert.match(watchlist, /0 \/ 4/);
+    assert.match(watchlist, /Your watchlist is empty/);
+    assert.match(watchlist, /aria-label="Pool address or GeckoTerminal link"/);
+    globalThis.location.hash = '#lp/SOL-USDC';
+    assert.match(renderApp(), /Position outlook/);
     globalThis.location.hash = '#paper-trade';
-    const paperHtml = renderApp();
-    assert.match(paperHtml, /Open menu/);
-    assert.match(paperHtml, /Solo: call the next 5 minutes to 1 hour/);
-    assert.match(paperHtml, /id="flash-basket-tab"[^>]*disabled=""[^>]*>Basket/);
-    assert.match(paperHtml, /Coming soon/);
-    assert.match(paperHtml, /Paper balance/);
-    assert.match(paperHtml, /Enter arena/i);
-    assert.doesNotMatch(paperHtml, /New position|Market chart/);
-    assert.doesNotMatch(paperHtml, /Position outlook/);
+    const removed = renderApp();
+    assert.match(removed, /Position outlook/);
+    assert.doesNotMatch(removed, /Enter arena|href="#paper-trade"/);
     globalThis.location.hash = '';
     saved = { entryMode: 'live', priceMode: 'live' };
     const waitingHtml = renderApp();

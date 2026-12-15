@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { rankMarkets } from './perpRanking.js';
 
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 });
 const usd = value => value == null ? '—' : dollars.format(value);
-const signed = (value, digits) => value.toLocaleString('en-US', { signDisplay: 'exceptZero', maximumFractionDigits: digits });
+const signed = (value, digits) => value.toLocaleString('en-US', { signDisplay: 'exceptZero', minimumFractionDigits: digits, maximumFractionDigits: digits });
+const typing = target => /INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable;
 
 function age(traded, now) {
-  if (!traded || traded * 1000 > now) return 'Unknown';
+  if (!traded || traded * 1000 > now) return 'unknown';
   const minutes = Math.floor((now - traded * 1000) / 60000);
   return minutes < 1 ? '<1 min' : minutes < 60 ? minutes + ' min' : Math.floor(minutes / 60) + ' hr';
 }
@@ -18,6 +17,7 @@ export default function PerpMarkets({ asset, side }) {
   const [error, setError] = useState('');
   const [sort, setSort] = useState('funding');
   const [expanded, setExpanded] = useState(false);
+  const [selected, setSelected] = useState(0);
   const [retry, setRetry] = useState(0);
   const valid = /^[A-Z0-9]{2,10}$/.test(asset);
 
@@ -49,52 +49,54 @@ export default function PerpMarkets({ asset, side }) {
 
   const now = Date.now();
   const rows = rankMarkets(data?.rows ?? [], side, sort, now);
-  const label = side === 'long' ? 'Long' : 'Short';
-  return <section className="panel perp-markets" aria-labelledby="perp-title">
-    <div className="panel-title-row flex-wrap">
-      <div>
-        <div className="panel-kicker">{asset || 'Asset'} · {label}{data?.coin && ' · ' + data.coin}</div>
-        <h2 id="perp-title">Perp funding &amp; basis · DEXs only</h2>
-      </div>
-      {rows.length > 0 && <label>Sort by{' '}
-        <select value={sort} onChange={event => setSort(event.target.value)}>
-          <option value="funding">Funding for {side}s</option>
-          <option value="basis">Basis closest to zero</option>
-          <option value="volume">Highest 24h volume</option>
-          <option value="interest">Highest open interest</option>
-        </select>
-      </label>}
-    </div>
-    {error ? <p role="alert">{error} <Button variant="outline" onClick={() => { setError(''); setRetry(n => n + 1); }}>Retry</Button></p>
-      : !rows.length ? <p role="status">{!valid ? 'Enter an asset symbol to compare markets.' : data ? 'No supported DEX perpetuals found for ' + asset + '.' : 'Loading perpetual markets…'}</p>
+  const shown = expanded ? rows : rows.slice(0, 7);
+
+  useEffect(() => {
+    const onKey = event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || typing(event.target)) return;
+      if (event.key === 'j') setSelected(i => Math.min(shown.length - 1, i + 1));
+      if (event.key === 'k') setSelected(i => Math.max(0, i - 1));
+      if (event.key === 'A' && rows.length > 7) setExpanded(open => !open);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [shown.length, rows.length]);
+
+  return <section className="t-panel perp-markets" id="panel-5" aria-labelledby="perp-title">
+    <div className="t-ttl"><h2 id="perp-title"><b className="k">[5]</b> Perp funding &amp; basis</h2><span className="d">{asset || 'asset'} · {side}{data?.coin && ' · ' + data.coin}</span></div>
+    {rows.length > 0 && <div className="t-ttl-r"><label htmlFor="perp-sort">sort</label> <select id="perp-sort" className="t-sel" value={sort} onChange={event => setSort(event.target.value)}>
+      <option value="funding">funding for {side}s</option>
+      <option value="basis">basis closest to zero</option>
+      <option value="volume">highest 24h volume</option>
+      <option value="interest">highest open interest</option>
+    </select></div>}
+    {error ? <p role="alert"><span className="r">{error}</span> <button type="button" className="t-btn" onClick={() => { setError(''); setRetry(n => n + 1); }}>retry</button></p>
+      : !rows.length ? <p className="d" role="status">{!valid ? 'Enter an asset symbol to compare markets.' : data ? 'No supported DEX perpetuals found for ' + asset + '.' : 'Loading perpetual markets…'}</p>
       : <>
-        <p>{rows.length} contracts{data.partial && ' · Partial coverage'} · {sort === 'funding' && (side === 'long' ? 'Lowest rates first. ' : 'Highest rates first. ')}Funding intervals vary by venue. Check the interval and fees before comparing costs.</p>
-        <Table>
-          <TableHeader><TableRow>
-            <TableHead className="w-10 text-right" aria-label="Row number">#</TableHead>
-            <TableHead>Venue / contract</TableHead>
-            {['Funding', label + ' side', 'Basis (bps)', 'Open interest', '24h volume', 'Last trade'].map(name =>
-              <TableHead className="text-right" key={name}>{name}</TableHead>)}
-          </TableRow></TableHeader>
-          <TableBody>{(expanded ? rows : rows.slice(0, 5)).map((row, index) =>
-            <TableRow key={row.id}>
-              <TableCell className="text-right num text-muted-foreground">{index + 1}</TableCell>
-              <TableCell>{row.venue}<small className="block">{row.contract}</small></TableCell>
-              <TableCell className="text-right num">{row.funding == null ? '—' : signed(row.funding, 6) + '%'}</TableCell>
-              <TableCell className={'text-right ' + (row.cashFlow > 0 ? 'positive' : row.cashFlow < 0 ? 'negative' : '')}>
-                {row.cashFlow == null ? '—' : row.cashFlow > 0 ? 'Receives' : row.cashFlow < 0 ? 'Pays' : 'Flat'}
-              </TableCell>
-              <TableCell className="text-right num">{row.basis == null ? '—' : signed(row.basis * 100, 2)}</TableCell>
-              <TableCell className="text-right num">{usd(row.interest)}</TableCell>
-              <TableCell className="text-right num">{usd(row.volume)}</TableCell>
-              <TableCell className="text-right num">{age(row.traded, now)}{!row.recent && ' · Older or unknown'}</TableCell>
-            </TableRow>)}</TableBody>
-        </Table>
-        {rows.length > 5 && <Button variant="outline" size="sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? 'Show fewer' : 'Show all ' + rows.length + ' contracts'}
-        </Button>}
-        <p>Basis is the reported gap to the index in basis points (1 bp = 0.01%). Contracts traded within 15 minutes appear first. Funding is excluded from calculator P&amp;L.</p>
+        <p className="d t-lead">{rows.length} contracts{data.partial && ' · partial coverage'} · DEXs only · intervals vary by venue, check interval and fees before comparing</p>
+        <div className="t-scroll"><table className="t-table num">
+          <thead><tr>
+            <th className="l t-cur-col" aria-hidden="true" />
+            <th className="l">#</th>
+            <th className="l">venue / contract</th>
+            <th>funding</th><th>{side} side</th><th>basis bps</th><th>open int</th><th>vol 24h</th><th>last trade</th>
+          </tr></thead>
+          <tbody>{shown.map((row, index) => <tr key={row.id} className={index === selected ? 'sel' : undefined} onClick={() => setSelected(index)}>
+            <td className="t-cur">{index === selected ? '›' : ''}</td>
+            <td className="l d">{index + 1}</td>
+            <td className="l"><span className="w">{row.venue}</span> <span className="d">{row.contract}</span></td>
+            <td>{row.funding == null ? '—' : signed(row.funding, 6) + '%'}</td>
+            <td className={row.cashFlow > 0 ? 'g' : row.cashFlow < 0 ? 'r' : 'd'}>{row.cashFlow == null ? '—' : row.cashFlow > 0 ? 'receives' : row.cashFlow < 0 ? 'pays' : 'flat'}</td>
+            <td className={row.basis == null ? 'd' : row.basis >= 0 ? 'g' : 'r'}>{row.basis == null ? '—' : signed(row.basis * 100, 2)}</td>
+            <td>{usd(row.interest)}</td>
+            <td>{usd(row.volume)}</td>
+            <td className="d">{age(row.traded, now)}{!row.recent && ' · older'}</td>
+          </tr>)}</tbody>
+        </table></div>
+        <p className="t-note">
+          {rows.length > 7 && <><button type="button" className="t-link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}><b className="k">[A]</b> {expanded ? 'show fewer' : `show all ${rows.length} contracts`}</button> · </>}
+          basis = gap to index in bps (1 bp = 0.01%) · funding excluded from calculator P&amp;L · <a href="https://www.coingecko.com/en/exchanges/derivatives/decentralized" target="_blank" rel="noopener noreferrer">data by coingecko</a>
+        </p>
       </>}
-    <a href="https://www.coingecko.com/en/exchanges/derivatives/decentralized" target="_blank" rel="noopener noreferrer">Data by CoinGecko</a>
   </section>;
 }

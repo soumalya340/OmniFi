@@ -1,5 +1,5 @@
 import { coingecko } from './coingecko.js';
-import { FLASH_TOKENS } from '../src/flashTrade.js';
+import { TOKENS } from '../src/tokens.js';
 
 // Reviewed against https://www.coingecko.com/en/exchanges/derivatives/decentralized
 // Match products by ID so a venue's centralized order book cannot inherit its DEX listing.
@@ -23,7 +23,7 @@ function numeric(value) {
 
 async function markets(asset, env, fetchImpl) {
   const get = (path, params) => coingecko(path, params, env, fetchImpl);
-  let coin = FLASH_TOKENS.find(token => token.id === asset)?.coingeckoId;
+  let coin = TOKENS.find(token => token.id === asset)?.coingeckoId;
   if (!coin) {
     const matches = await get('/coins/markets', { vs_currency: 'usd', symbols: asset.toLowerCase() });
     coin = matches.find(item => item.symbol?.toUpperCase() === asset)?.id;

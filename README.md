@@ -1,16 +1,8 @@
 # OmniFi
 
-OmniFi is a React and Vite app for exploring leveraged crypto positions. Use **Risk Calc** to test a linear, USDC-margined perpetual position or **Paper Trade** to practice timed market calls with virtual funds. Use **Strategies** to paper trade a rule on Perps. All three work without a wallet. OmniFi places no real orders and moves no funds.
+OmniFi is a React and Vite app for exploring leveraged crypto positions. Use **Risk Calc** to test a linear, USDC-margined perpetual position, **Strategies** to paper trade a rule on Perps, **LP Toolkit** to find the DEXes that list a pair, or **Watchlist** to compare up to four pools side by side. All of them work without a wallet. OmniFi places no real orders and moves no funds.
 
-Open the menu in the upper left to switch views. Risk Calc opens by default. The URL fragments `#risk-calc`, `#strategies` and `#paper-trade` open each view directly.
-
-| Feature | Risk Calc | Paper Trade · Solo |
-| --- | --- | --- |
-| Direction | Long or short | Up or down |
-| Leverage | 1×–250× | 1×–30× |
-| Price used for results | Manual input or Binance/Coinbase USDC spot quote | CoinGecko USD quote |
-| Outcome | Scenario P&L, return on margin and estimated liquidation | Timed settlement, stop loss, take profit or early close |
-| What persists | Trade inputs in this browser, scenarios via shared links | Balance and positions only while Paper Trade stays open |
+Use the terminal navigation at the top to switch views. Risk Calc opens by default. The URL fragments `#risk-calc`, `#strategies`, `#lp-toolkit` and `#watchlist` open each view directly. Press `?` for keyboard shortcuts and `T` to switch between monochrome and violet themes.
 
 ## Risk Calc
 
@@ -74,44 +66,21 @@ Open **Strategies** from the menu or Risk Calc's **Paper trade a strategy** butt
 1. **Pick a token.** The perps table shows each Hyperliquid market's mark price, 24-hour change, hourly funding, open interest, volume and maximum leverage, refreshed every 30 seconds. Search by name or symbol and click a column header to sort.
 2. **Paper trade.** Pick SMA 15/50, SMA 50/100, EMA 50/100, Bollinger 20 or CRT, a candle timeframe (**5 min**, **15 min**, **30 min**, **1 hour** or **24 hours**) and 2×, 3×, 5× or 10× leverage.
 
-Each run replays the last 500 closed Binance USDT candles at the chosen timeframe with $10,000 in virtual funds. The first 100 candles warm up the indicators. The page shows the ending paper balance, whether the rule is long or flat as of the latest closed candle, the return against buying and holding, max drawdown and every paper trade. Each entry reinvests the full balance at a candle close, and any open trade settles at the final close. Fees, slippage and funding are excluded. Binance spot candles stand in for perp prices: if a later candle low reaches Risk Calc's estimated liquidation price, the run ends with a full loss of margin. These runs are separate from the Paper Trade balance.
+Each run replays the last 500 closed Binance USDT candles at the chosen timeframe with $10,000 in virtual funds. The first 100 candles warm up the indicators. The page shows the ending paper balance, whether the rule is long or flat as of the latest closed candle, the return against buying and holding, max drawdown and every paper trade. Each entry reinvests the full balance at a candle close, and any open trade settles at the final close. Fees, slippage and funding are excluded. Binance spot candles stand in for perp prices: if a later candle low reaches Risk Calc's estimated liquidation price, the run ends with a full loss of margin.
 
 URLs follow the flow: `#strategies/SOL/perps/bollinger/15m` opens a specific setup.
 
-## Paper Trade
+## Watchlist
 
-**Solo** starts with **$10,000 in virtual funds**. **Change market** keeps the balance and positions active while you select another asset or duration. Switching views or reloading the page clears the session, including open calls and settled results. **Basket** is marked *Coming soon* and is disabled.
+Open **Watchlist** (`#watchlist`, or press `W`) to compare up to four pools from any chain that GeckoTerminal indexes. Paste a GeckoTerminal pool link, which sets the network, or a pool address with the network chosen beside it. You can also press **+ watch** on any pool in the LP Toolkit results.
 
-### Open a call
-
-1. Pick **SOL, SUI, ETH, BTC, HYPE or ZEC** and a duration of **5, 15, 30 or 60 minutes**. Select **Enter arena**.
-2. Review the USD quote and TradingView chart. Once 20 history points are available, **Market signals** summarizes the overall price move, trend, price versus the 20-point average, and shorter and longer moves. The count shows how many of these five comparisons point up.
-3. Set the following controls and review the displayed exposure, worst-case loss and take-profit amount after fees.
-
-   | Control | Allowed values |
-   | --- | --- |
-   | Leverage | Whole numbers from 1× to 30× |
-   | Margin | $0.50 up to the smaller of $10,000 and the available balance. **Max** selects that limit. |
-   | Stop loss | 5%–50% of margin in 5-point steps |
-   | Take profit | 5%–100% of margin in 5-point steps |
-
-4. Choose **Will go up** or **Will go down**. OmniFi records the current quote as the entry price, reserves the margin from the paper balance and starts the countdown. You can open additional calls with the remaining balance.
-
-### Monitor and settle
-
-**Your positions** shows each call’s direction, terms, remaining time, entry price, current price and P&L. Open P&L is before fees. **Preview settlement** shows the result after fees at the latest usable quote without closing the call. **Close early** settles immediately at that quote.
-
-OmniFi checks stop loss and take profit when quotes arrive. Otherwise, the call settles at expiry using the latest fresh quote. If the quote is too old, the position shows **Awaiting price** until a new quote arrives. Settled cards show the exit price, reason and final P&L.
-
-The simulator multiplies the percentage price move by margin and leverage, reversing the sign for down calls. It caps the result at the selected loss and profit limits, even if a quote jumps past a target. It then deducts **10% of positive P&L** and credits the reserved margin plus net P&L back to the balance. Losses and break-even calls incur no fee.
-
-For example, a $100 up call at 5× with a 15% stop and 30% take profit has $500 exposure. A 6% rise reaches the $30 profit cap. After a $3 fee, $127 returns to the balance. A 3% fall reaches the $15 stop and returns $85.
+**Side by side** shows TVL, volume over 24h, 6h and 1h, volume / TVL, estimated 24h fees (24h volume × fee tier, before any protocol cut), fee tier, trades, 24h price change and pool age, and marks the highest value in each row. **Volume, last 7 days** charts daily volume per pool, with a table view. The list is saved in this browser and syncs across open tabs.
 
 ## Market data and connectivity
 
+- **Watchlist** reads each pool and its daily volume through the server every minute, using the configured CoinGecko key or the keyless GeckoTerminal API. The server caches a list for 60 seconds.
 - **Risk Calc** uses public WebSocket last trades for Binance `ASSETUSDC` or Coinbase `ASSET-USDC`. The feed flags quotes older than 30 seconds as stale and retries disconnected streams with increasing delays. If a market has no quote, switch exchanges or enter both prices manually. Spot prices can differ from perpetual mark prices.
-- **Paper Trade** polls CoinGecko USD quotes about every 30 seconds and refreshes history every five minutes. New calls, previews and manual closes require a quote no more than two minutes old and pause on quote request errors. Price moves between polls may go unobserved.
-- **TradingView** loads its own data through an external script and iframe. Risk Calc charts the selected USDC spot market. Paper Trade charts Binance USDT spot pairs. Chart prices can differ from the prices used for calculations and settlement. If the chart is blank, check whether the browser allows TradingView embeds.
+- **TradingView** loads its own data through an external script and iframe. Risk Calc charts the selected USDC spot market. Chart prices can differ from the prices used for calculations and settlement. If the chart is blank, check whether the browser allows TradingView embeds.
 
 ## Optional Solana wallet
 
@@ -126,7 +95,7 @@ npm install
 npm run dev
 ```
 
-Open the URL printed by Vite. The development server includes the paper market API. CoinGecko works without a key, subject to public API limits.
+Open the URL printed by Vite. CoinGecko works without a key, subject to public API limits.
 
 ### Optional configuration
 
@@ -136,7 +105,8 @@ Copy `.env.example` to `.env` and set the variables you need. Restart Vite after
 | --- | --- |
 | `COINGECKO_API_KEY` | Server-side CoinGecko Pro key. Also accepts `COINGECKO_PRO_API_KEY`. |
 | `COINGECKO_DEMO_API_KEY` | Server-side Demo key as an alternative to Pro |
-| `VITE_SOLANA_RPC_URL` | Browser-visible Solana RPC endpoint. Defaults to `https://api.devnet.solana.com`. |
+| `SOLANA_MAINNET_RPC_URL` | Optional server-side mainnet RPC for the header's slot and latency reading. Defaults to `https://api.mainnet-beta.solana.com`, which only accepts server requests. |
+| `VITE_SOLANA_RPC_URL` | Browser-visible Solana mainnet RPC endpoint. Defaults to `https://api.mainnet-beta.solana.com`. OmniFi runs on mainnet only, so a devnet or testnet URL is ignored. |
 
 Keep CoinGecko keys on the server. Never give them a `VITE_` prefix or include them in client code.
 
@@ -150,11 +120,9 @@ npm run preview
 
 The tests cover calculator math, live feeds, chart symbols, rendering, paper positions, settlement and market data handling. The production build writes the frontend to `dist/`.
 
-**Move notes, perp comparisons and Paper Trade need the API routes.** Vite preview and static hosting of `dist/` alone do not include the development middleware. On Vercel, deploy the repository with [api/move-note.js](api/move-note.js), [api/perps.js](api/perps.js) and [api/paper-market.js](api/paper-market.js) and set any CoinGecko key in the project environment. Other hosts need to serve the same requests using the [move note handler](server/moveNotes.js), [perps handler](server/perps.js) and [paper market handler](server/coingeckoPaper.js).
+**Move notes and perp comparisons need the API routes.** Vite preview and static hosting of `dist/` alone do not include the development middleware. On Vercel, deploy the repository with [api/move-note.js](api/move-note.js) and [api/perps.js](api/perps.js) and set any CoinGecko key in the project environment. Other hosts need to serve the same requests using the [move note handler](server/moveNotes.js) and [perps handler](server/perps.js).
 
 | Request | Response |
 | --- | --- |
 | `GET /api/move-note?asset=SOL` | Sourced price-move note and available context |
 | `GET /api/perps?asset=SOL` | Perpetual funding, basis, open interest, volume and last trade times |
-| `GET /api/paper-market?type=quotes` | USD quotes and timestamps for supported tokens |
-| `GET /api/paper-market?type=history&token=SOL` | Historical price points for the requested token |

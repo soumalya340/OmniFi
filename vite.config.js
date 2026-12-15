@@ -3,16 +3,19 @@ import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'node:path';
 import { moveNoteResponse } from './server/moveNotes.js';
 import { perpsResponse } from './server/perps.js';
-import { paperMarketResponse } from './server/coingeckoPaper.js';
+import { lpToolkitResponse } from './server/lpToolkit.js';
+import { watchlistResponse } from './server/watchlist.js';
+import { solanaSlotResponse } from './server/solana.js';
 
 export default defineConfig(({ mode }) => ({
+  optimizeDeps: { entries: ['index.html'] },
   plugins: [tailwindcss(), {
     name: 'local-market-api',
     configureServer(server) {
-      const env = loadEnv(mode, process.cwd(), 'COINGECKO_');
+      const env = loadEnv(mode, process.cwd(), ['COINGECKO_', 'SOLANA_MAINNET_RPC_URL']);
       server.middlewares.use(async (request, response, next) => {
         const path = request.url?.split('?')[0];
-        const handler = path === '/api/move-note' ? moveNoteResponse : path === '/api/perps' ? perpsResponse : path === '/api/paper-market' ? paperMarketResponse : null;
+        const handler = path === '/api/solana-slot' ? solanaSlotResponse : path === '/api/watchlist' ? watchlistResponse : path === '/api/move-note' ? moveNoteResponse : path === '/api/perps' ? perpsResponse : path === '/api/lp-toolkit' ? lpToolkitResponse : null;
         if (!handler) return next();
         const result = await handler(request.url, env);
         response.writeHead(result.status, Object.fromEntries(result.headers));

@@ -3,6 +3,7 @@
 @import "./styles.css" layer(legacy);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./terminal.css";
 
 /* The app themes with data-theme on <html>; dark is the default. */
 @custom-variant dark (&:where(:root:not([data-theme='light']) *));

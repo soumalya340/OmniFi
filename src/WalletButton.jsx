@@ -40,9 +40,10 @@ export default function WalletButton() {
   }
 
   return <div className="wallet" ref={rootRef}>
-    <button type="button" className="wallet-btn" aria-haspopup="menu" aria-expanded={open} disabled={connecting} onClick={() => setOpen(o => !o)}>
-      <Wallet size={16} aria-hidden="true" />
-      <span>{connecting ? 'Connecting…' : connected ? shortAddress(address) : 'Connect wallet'}</span>
+    <button type="button" className="wallet-btn" aria-haspopup="menu" aria-expanded={open} disabled={connecting} onClick={() => setOpen(o => !o)}
+      aria-label={connecting ? 'Connecting wallet' : connected ? `Wallet ${shortAddress(address)}` : 'Connect wallet'} title={connected ? address : 'Connect wallet'} data-connected={connected || undefined}>
+      {connected || connecting ? <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
+        : <Wallet size={22} strokeWidth={1.4} aria-hidden="true" />}
     </button>
     {open && <div className="wallet-menu" role="menu">
       {connected ? <>
