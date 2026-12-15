@@ -47,8 +47,12 @@ function readInitial() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
     const fromUrl = Object.fromEntries(new URLSearchParams(location.search));
-    delete fromUrl.scenario;
     const merged = { ...DEFAULTS, ...saved, ...fromUrl };
+    if (fromUrl.scenario != null) {
+      merged.mark = fromUrl.scenario;
+      merged.priceMode = 'manual';
+    }
+    delete merged.scenario;
     // A first-time visitor has no fill to enter, so entry follows the live quote instead of a made-up price.
     if (!('entry' in saved) && !('entryMode' in saved) && !('entry' in fromUrl) && !('entryMode' in fromUrl)) merged.entryMode = 'live';
     merged.side = merged.side === 'long' ? 'long' : 'short';
@@ -183,7 +187,7 @@ function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [scenario, setScenario] = useState(() => new URLSearchParams(location.search).get('scenario'));
+  const [scenario, setScenario] = useState(null);
   const [capped, setCapped] = useState(false);
   const [announce, setAnnounce] = useState('');
   const helpRef = useRef(null);
@@ -207,6 +211,16 @@ function App() {
   }, []);
 
   const update = (name, value) => setInputs(previous => ({ ...previous, [name]: value }));
+  const setClosingPrice = value => {
+    setScenario(value);
+    setInputs(previous => ({ ...previous, mark: value, priceMode: 'manual' }));
+  };
+  const setClosingMode = value => {
+    if (value === inputs.priceMode) return;
+    if (value === 'live') setScenario(null);
+    else setScenario(livePrice.priceText || inputs.mark);
+    setInputs(previous => ({ ...previous, priceMode: value, mark: value === 'manual' ? livePrice.priceText || previous.mark : previous.mark }));
+  };
   const setLeverage = value => update('leverage', String(Math.max(1, Math.min(MAX_LEVERAGE, Math.round(value)))));
   const share = async () => {
     const url = new URL(location.href);
@@ -226,8 +240,8 @@ function App() {
   const scenarioValue = scenario === null ? shown?.mark : Number(scenario);
   const scenarioResult = scenario !== '' && shown?.atPrice(scenarioValue);
   const scenarioIsLiquidated = !!scenarioResult && (shown.direction === 1 ? scenarioValue <= shown.liquidation : scenarioValue >= shown.liquidation);
-  // The slider range comes from entry, current price and liquidation only, so dragging never rescales it under the thumb.
-  const bounds = shown ? [shown.entry, shown.mark, shown.liquidation].filter(value => Number.isFinite(value) && value > 0) : [];
+  // Keep the range fixed while dragging changes the closing price.
+  const bounds = shown ? [shown.entry, shown.liquidation].filter(value => Number.isFinite(value) && value > 0) : [];
   const sliderMin = bounds.length ? Math.min(...bounds) * 0.5 : 0;
   const sliderMax = bounds.length ? Math.max(...bounds) * 1.5 : 1;
   const scenarioMove = shown && scenarioResult ? (scenarioValue / shown.entry - 1) * 100 : null;
@@ -239,7 +253,7 @@ function App() {
   const sliderValue = shown ? (scenarioResult ? scenarioValue : shown.mark) : 0;
   const feedLabel = { live: 'live', stale: 'stale', unavailable: 'no quote', invalid: 'no quote', reconnecting: 'reconnecting' }[livePrice.status] || 'connecting';
   const feedTone = livePrice.status === 'live' ? 'g' : ['stale', 'unavailable', 'invalid'].includes(livePrice.status) ? 'r' : 'y';
-  const nudgeScenario = direction => shown && setScenario(editablePrice(Math.max(0.0000000001, (scenarioValue || shown.entry) + shown.entry * 0.01 * direction)));
+  const nudgeScenario = direction => shown && setClosingPrice(editablePrice(Math.max(0.0000000001, (scenarioValue || shown.entry) + shown.entry * 0.01 * direction)));
 
   // Screen readers hear the outcome after the user changes the plan, not on every price tick.
   const summaryRef = useRef('');
@@ -349,7 +363,7 @@ function App() {
             : <p className="t-note">Margin is what you put in. <span className="w">{marginNumber > 0 && leverageNumber > 0 ? `${money(marginNumber)} at ${number(leverageNumber, 2)}× controls about ${money(marginNumber * leverageNumber, 0)} of position.` : 'Position size equals margin × leverage.'}</span></p>}
 
           <div className="t-hr" />
-          <div className="t-sect">price levels</div>
+          <div className="t-sect">entry price</div>
           {needsLivePrice && <>
             <div className="t-row">
               <label className="d" htmlFor="price-source">source</label>
@@ -366,7 +380,7 @@ function App() {
 
           <div className="t-row t-row-gap">
             <span className="d">entry</span>
-            <Opts label="Entry price mode" value={inputs.entryMode} onChange={value => update('entryMode', value)} options={[{ value: 'manual', label: 'manual' }, { value: 'live', label: 'use live' }]} />
+            <Opts label="Entry price mode" value={inputs.entryMode} onChange={value => update('entryMode', value)} options={[{ value: 'manual', label: 'manual' }, { value: 'live', label: 'live' }]} />
           </div>
           {inputs.entryMode === 'manual'
             ? <Fld name="entry" value={inputs.entry} onChange={update} unit="your fill price" error={errors.entry} min="0" aria-label="Your entry" />
@@ -374,11 +388,11 @@ function App() {
           <p className="t-note">For an existing position, enter your actual fill price.</p>
 
           <div className="t-row t-row-gap">
-            <span className="d">current / test</span>
-            <Opts label="Current price mode" value={inputs.priceMode} onChange={value => update('priceMode', value)} options={[{ value: 'live', label: 'live' }, { value: 'manual', label: 'set price' }]} />
+            <span className="d">closing price</span>
+            <Opts label="Closing price mode" value={inputs.priceMode} onChange={setClosingMode} options={[{ value: 'manual', label: 'manual' }, { value: 'live', label: 'live' }]} />
           </div>
           {inputs.priceMode === 'manual'
-            ? <Fld name="mark" value={inputs.mark} onChange={update} unit="USDC" error={errors.mark} min="0" aria-label="Price to test" />
+            ? <Fld name="mark" value={inputs.mark} onChange={(_, value) => setClosingPrice(value)} unit="USDC" error={errors.mark} min="0" aria-label="Closing price" />
             : <Fld name="mark" value={livePrice.price ? editablePrice(livePrice.price) : ''} placeholder="waiting for quote" readOnly unit="USDC" aria-label="Live current reference" />}
 
           <div className="t-hr" />
@@ -417,7 +431,7 @@ function App() {
                 <div className="d">{scenarioIsLiquidated ? 'estimated liquidation occurs first' : scenarioResult ? <><span className={tone(scenarioResult.roe)}>{signedPercent(scenarioResult.roe)}</span> return on margin, before trading costs</> : 'type a price above zero'}</div>
               </div>
               <div className="t-hero-r">
-                <div className="d">liquidation estimate</div>
+                <div className="d">Estimated Liquidation Price</div>
                 <div className="t-liq num r">{price(shown.liquidation)}</div>
                 <div className="d">{shown.thresholdReached ? 'current price reached level' : `${percent(shown.distancePercent)} from current`}</div>
               </div>
@@ -428,10 +442,10 @@ function App() {
               <label className="d" htmlFor="field-scenario">scenario price <span className="t-hint">[←][→] ±1% of entry · [0] follow current</span></label>
               <span className="d num">{scenarioMove === null ? '—' : `${signedPercent(scenarioMove)} vs entry · ${signedPercent(scenarioVsCurrent)} vs current`}</span>
             </div>
-            <Fld name="scenario" value={scenario === null ? editablePrice(shown.mark) : scenario} onChange={(_, value) => setScenario(value)} unit="USDC" min="0" error={scenario !== null && !scenarioResult ? 'Enter a price above zero' : undefined} />
-            <input type="range" className={`t-range ${scenarioResult ? '' : 't-idle'}`} aria-label="Scenario price slider" min={sliderMin} max={sliderMax} step={(sliderMax - sliderMin) / 1000 || 0.0001} value={sliderValue} onChange={event => setScenario(editablePrice(Number(event.target.value)))} />
+            <Fld name="scenario" value={scenario === null ? editablePrice(shown.mark) : scenario} onChange={(_, value) => setClosingPrice(value)} unit="USDC" min="0" error={scenario !== null && !scenarioResult ? 'Enter a price above zero' : undefined} />
+            <input type="range" className={`t-range ${scenarioResult ? '' : 't-idle'}`} aria-label="Scenario price slider" min={sliderMin} max={sliderMax} step={(sliderMax - sliderMin) / 1000 || 0.0001} value={sliderValue} onChange={event => setClosingPrice(editablePrice(Number(event.target.value)))} />
             <div className="t-row t-row-flush d num"><span>{plainPrice(sliderMin)}</span><span>{plainPrice(sliderMax)}</span></div>
-            <Opts label="Scenario move from entry" className="t-chips-pct" value={scenarioMove === null ? null : SCENARIO_MOVES.find(move => Math.abs(move - scenarioMove) < 0.01)} onChange={move => setScenario(editablePrice(shown.entry * (1 + move / 100)))}
+            <Opts label="Scenario move from entry" className="t-chips-pct" value={scenarioMove === null ? null : SCENARIO_MOVES.find(move => Math.abs(move - scenarioMove) < 0.01)} onChange={move => setClosingPrice(editablePrice(shown.entry * (1 + move / 100)))}
               options={SCENARIO_MOVES.map(move => ({ value: move, label: `${move > 0 ? '+' : move < 0 ? '−' : ''}${Math.abs(move)}%`, className: 'num' }))} />
 
             <div className="t-stats t-cols-3">

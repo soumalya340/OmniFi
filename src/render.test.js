@@ -31,11 +31,11 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     const html = renderApp();
     assert.match(html, /Result/);
     assert.match(html, /P&amp;L at scenario price/);
-    assert.match(html, /liquidation estimate/);
+    assert.match(html, /Estimated Liquidation Price/);
     assert.doesNotMatch(html, />Wallet</);
     assert.match(html, /Leverage comparison/);
     assert.match(html, /Entry price mode/);
-    assert.match(html, /Current price mode/);
+    assert.match(html, /Closing price mode/);
     assert.match(html, /Scenario price slider/);
     assert.match(html, /Market chart/);
     assert.match(html, /BINANCE%3ASOLUSDC/);
@@ -101,6 +101,13 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.match(removed, /P&amp;L at scenario price/);
     assert.doesNotMatch(removed, /Enter arena|href="#paper-trade"/);
     globalThis.location.hash = '';
+    saved = { entry: '58', mark: '60', entryMode: 'manual', priceMode: 'manual' };
+    globalThis.location.search = '?scenario=62';
+    const linkedPrice = renderApp();
+    assert.match(linkedPrice, /id="field-mark"[^>]*value="62"/);
+    assert.match(linkedPrice, /id="field-scenario"[^>]*value="62"/);
+    assert.match(linkedPrice, /aria-label="Scenario price slider"[^>]*value="62"/);
+    globalThis.location.search = '';
     saved = {};
     assert.match(renderApp(), /Waiting for a market quote/);
     saved = { entryMode: 'live', priceMode: 'live' };

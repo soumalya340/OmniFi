@@ -17,7 +17,7 @@ OmniFi lets a trader plan a leveraged position and then practise it, without a w
 
 ## Positioning
 
-Plan, then practise. One place to size a perp, see its P&L and liquidation estimate, then paper-trade the same idea on live mark prices. It needs no wallet, places no orders and moves no funds.
+Plan, then practise. One place to size a perp, see its P&L and estimated liquidation price, then paper-trade the same idea on live mark prices. It needs no wallet, places no orders and moves no funds.
 
 ## Operating Context
 
@@ -34,7 +34,7 @@ Plan, then practise. One place to size a perp, see its P&L and liquidation estim
 - **Read-only by fact:** it places no orders, never asks the wallet to sign, and the wallet only identifies the user for paper trades.
 - **Hard constraint: CoinGecko hackathon deadline.** CoinGecko data must stay visible and credited, and scope must stay demo-able.
 - **Not yet built:** advanced controls in Risk Calc (take profit, stop loss, fees, funding and slippage don't affect results) and paper-trade strategy automation.
-- **Terminology:** P&L, liquidation estimate, scenario price, margin, leverage, paper call, mark price, funding, basis (in bps).
+- **Terminology:** P&L, estimated liquidation price, scenario price, margin, leverage, paper call, mark price, funding, basis (in bps).
 
 ## Brand Commitments
 
