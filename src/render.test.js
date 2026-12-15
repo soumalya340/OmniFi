@@ -33,6 +33,7 @@ test('OmniFi renders the calculator, strategy flow and LP management through Vit
     assert.match(html, /Scenario price slider/);
     assert.match(html, /Market chart/);
     assert.match(html, /BINANCE%3ASOLUSDC/);
+    assert.match(html, /open full chart/);
     assert.match(html, /chart by TradingView/);
     assert.ok(html.indexOf('Market chart') < html.indexOf('Trade setup'));
     assert.match(html, /Coming later/);

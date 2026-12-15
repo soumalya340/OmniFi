@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeftRight, ArrowUpRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 });
 const usd = n => Number.isFinite(n) ? compact.format(n) : '—';
@@ -21,6 +22,38 @@ function TokenBox({ id, label, value, onChange, other }) {
 
 function Glyphs({ pair }) {
   return <span className="pair-glyphs" aria-hidden="true">{pair.map((token, i) => <span key={i}>{token.trim().charAt(0).toUpperCase()}</span>)}</span>;
+}
+
+// Placeholder in the shape of the results, so the wait reads as progress.
+function ResultsSkeleton({ pair }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds(s => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const columns = ['w-28', 'w-16', 'w-10', 'w-20', 'w-24', 'w-20'];
+  return <div className="toolkit-loading" aria-busy="true">
+    <p className="market-empty toolkit-empty" role="status">Searching pools for {pair}. This can take up to a minute on the free data tier <span className="toolkit-elapsed num">· {seconds}s</span></p>
+    <div className="toolkit-summary" aria-hidden="true">
+      <Skeleton className="h-12 w-12 rounded-full" />
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-5 w-[180px]" />
+        <Skeleton className="h-4 w-[130px]" />
+      </div>
+      <div className="toolkit-total flex flex-col items-end gap-2">
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-7 w-28" />
+      </div>
+    </div>
+    {[['Available DEXes', 3], ['Pools', 5]].map(([title, rows]) => <div key={title} aria-hidden="true">
+      <h3 className="toolkit-heading">{title}</h3>
+      <div className="toolkit-skeleton-rows">
+        {Array.from({ length: rows }, (_, row) => <div key={row} className="toolkit-skeleton-row">
+          {columns.map((width, column) => <Skeleton key={column} className={`h-4 ${width}`} />)}
+        </div>)}
+      </div>
+    </div>)}
+  </div>;
 }
 
 function Results({ state }) {
@@ -67,9 +100,9 @@ export default function LpToolkit() {
   const find = async event => {
     event.preventDefault();
     if (!ready) return;
-    setState({ status: 'loading' });
+    const pair = `${first.trim().replaceAll('/', ' ')} / ${second.trim().replaceAll('/', ' ')}`;
+    setState({ status: 'loading', pair });
     try {
-      const pair = `${first.trim().replaceAll('/', ' ')} / ${second.trim().replaceAll('/', ' ')}`;
       const response = await fetch(`/api/lp-toolkit?pair=${encodeURIComponent(pair)}`, { signal: AbortSignal.timeout(60000) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || 'Pool search failed');
@@ -92,7 +125,7 @@ export default function LpToolkit() {
         <Button type="submit" size="lg" className="pair-submit" disabled={state.status === 'loading' || !ready}>{state.status === 'loading' ? 'Searching' : 'Find DEXes'}</Button>
       </form>
       {state.status === 'idle' && <p className="market-empty toolkit-empty">Pick a pair above, then select Find DEXes</p>}
-      {state.status === 'loading' && <p className="market-empty toolkit-empty" role="status">Searching pools. This can take up to a minute on the free data tier</p>}
+      {state.status === 'loading' && <ResultsSkeleton pair={state.pair} />}
       {state.status === 'error' && <p className="market-empty toolkit-empty" role="alert">{state.message}</p>}
       {state.status === 'done' && !state.pools.length && <p className="market-empty toolkit-empty">No pools found for {state.pair.join(' / ')}. Check the spelling or try the token address</p>}
       {state.status === 'done' && !!state.pools.length && <Results state={state} />}
