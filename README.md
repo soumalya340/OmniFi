@@ -15,7 +15,7 @@ Use the terminal navigation at the top to switch views. Risk Calc opens by defau
 
 ### Explore the outcome
 
-**Position outlook** shows the margin, position size and estimated liquidation level. The price ladder puts entry, current price, scenario and liquidation on the same scale.
+**Position Planner** shows the margin, position size and estimated liquidation level. The price ladder puts entry, current price, scenario and liquidation on the same scale.
 
 The scenario starts at the current price. Drag the slider, type a positive price, or select **−20%, −10%, 0%, +10% or +20%** relative to entry. Changing the scenario leaves the trade setup intact.
 

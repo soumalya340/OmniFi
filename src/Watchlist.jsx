@@ -1,3 +1,4 @@
+import InfoButton from './InfoButton.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MAX_POOLS, NETWORKS, parsePoolInput, poolKey, useWatchlist } from './watchlist.js';
@@ -140,7 +141,7 @@ export default function Watchlist() {
 
   return <div className="wl">
     <section className="t-panel" id="panel-1" aria-labelledby="wl-add-title">
-      <div className="t-ttl"><h2 id="wl-add-title"><b className="k">[1]</b> Add a pool</h2><span className="d">any chain on GeckoTerminal</span></div>
+      <div className="t-ttl"><h2 id="wl-add-title"><b className="k">[1]</b> Add a pool</h2><InfoButton label="Add a pool">Watch up to 4 pools from any chain GeckoTerminal covers. Paste a GeckoTerminal pool link, which sets the network for you, or a pool address with the network chosen. You can also press <b className="k">+ watch</b> on a pool in the LP Toolkit. The list is saved in this browser.</InfoButton><span className="d">any chain on GeckoTerminal</span></div>
       <div className="t-ttl-r"><span className={list.length >= MAX_POOLS ? 'y' : ''}>{list.length} / {MAX_POOLS}</span> slots</div>
       <form className="wl-add" onSubmit={submit}>
         <select className="t-sel" aria-label="Network" value={network} onChange={event => setNetwork(event.target.value)}>
@@ -155,7 +156,7 @@ export default function Watchlist() {
     </section>
 
     <section className="t-panel" id="panel-2" aria-labelledby="wl-compare-title">
-      <div className="t-ttl"><h2 id="wl-compare-title"><b className="k">[2]</b> Side by side</h2><span className="d">volume and TVL</span></div>
+      <div className="t-ttl"><h2 id="wl-compare-title"><b className="k">[2]</b> Side by side</h2><InfoButton label="Side by side">Current TVL, volume and activity for each watched pool, refreshed every minute. ▲ marks the highest value in a row. Volume ÷ TVL shows how hard the pool’s liquidity is working; estimated 24h fees are 24h volume × fee tier, before any protocol cut.</InfoButton><span className="d">volume and TVL</span></div>
       {data.checkedAt && <div className="t-ttl-r">{data.status === 'refreshing' ? 'refreshing…' : `updated ${new Date(data.checkedAt).toTimeString().slice(0, 5)}`}</div>}
       {!list.length ? <div className="t-empty"><div className="w">Your watchlist is empty</div><p className="d">Add up to {MAX_POOLS} pools from any chain to compare their volume and TVL here.</p></div> : <>
         {data.status === 'error' && <p className="t-note r" role="alert">{data.error}</p>}
@@ -195,7 +196,7 @@ export default function Watchlist() {
     </section>
 
     {loaded.length > 0 && <section className="t-panel" id="panel-3" aria-labelledby="wl-history-title">
-      <div className="t-ttl"><h2 id="wl-history-title"><b className="k">[3]</b> Volume, last 7 days</h2><span className="d">daily, UTC</span></div>
+      <div className="t-ttl"><h2 id="wl-history-title"><b className="k">[3]</b> Volume, last 7 days</h2><InfoButton label="Volume, last 7 days">Daily trading volume for each pool over the last 7 UTC days, one colour per pool. Hover a bar for its value, or open the table view below the chart.</InfoButton><span className="d">daily, UTC</span></div>
       <div className="wl-legend">{loaded.map(pool => <span key={poolKey(pool)}><span className="wl-swatch" style={{ background: SLOT_COLORS[pool.slot] }} aria-hidden="true" />{pool.name} <span className="d">{pool.dex}</span></span>)}</div>
       <VolumeChart pools={loaded} />
     </section>}

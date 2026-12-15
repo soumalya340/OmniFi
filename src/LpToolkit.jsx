@@ -1,3 +1,4 @@
+import InfoButton from './InfoButton.jsx';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ArrowLeftRight, ArrowUpRight, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -114,7 +115,7 @@ function Results({ state }) {
       </div>
       <div className="toolkit-total"><span>Total liquidity</span><b>{usd(total)}</b></div>
     </div>
-    <h3 className="toolkit-heading">Available DEXes</h3>
+    <h3 className="toolkit-heading">Available DEXes<InfoButton label="Available DEXes">Each DEX that lists this pair, with its number of pools, combined TVL, share of the pair’s total TVL, and 24h volume.</InfoButton></h3>
     <div className="market-table-scroll">
       <table className="toolkit-table">
         <thead><tr><th scope="col">DEX</th><th scope="col" className="txt">Chain</th><th scope="col">Pools</th><th scope="col">TVL</th><th scope="col">Share of TVL</th><th scope="col">Volume 24h</th></tr></thead>
@@ -125,7 +126,7 @@ function Results({ state }) {
         })}</tbody>
       </table>
     </div>
-    <h3 className="toolkit-heading toolkit-heading-row">Pools <a href="#watchlist" className="toolkit-watch-count">watchlist {watchlist.list.length} / {MAX_POOLS} →</a></h3>
+    <h3 className="toolkit-heading toolkit-heading-row"><span>Pools<InfoButton label="Pools">Individual pools for this pair, largest TVL first. ↗ opens a pool on GeckoTerminal. + watch adds it to your Watchlist (up to 4).</InfoButton></span> <a href="#watchlist" className="toolkit-watch-count">watchlist {watchlist.list.length} / {MAX_POOLS} →</a></h3>
     <div className="market-table-scroll">
       <table className="toolkit-table">
         <thead><tr><th scope="col">Pool</th><th scope="col" className="txt">DEX</th><th scope="col" className="txt">Chain</th><th scope="col">TVL</th><th scope="col">Volume 24h</th><th scope="col" className="txt">Address</th><th scope="col"><span className="sr-only">Watchlist</span></th></tr></thead>
@@ -163,7 +164,7 @@ export default function LpToolkit() {
 
   return <>
     <header className="hero">
-      <h1>LP Toolkit</h1>
+      <h1>LP Toolkit<InfoButton label="LP Toolkit">Pick two tokens to find every indexed pool that trades them, across chains and DEXes, from GeckoTerminal search. Your pair and results stay here until you press Reset. Use + watch on a pool to compare it in the Watchlist.</InfoButton></h1>
       <p>Choose two tokens to see which DEXes list a pool for the pair</p>
     </header>
     <section className="panel market-table">

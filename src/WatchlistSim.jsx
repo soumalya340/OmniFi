@@ -1,3 +1,4 @@
+import InfoButton from './InfoButton.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { commonWindow, primaryUsd, simulate } from './rangeSim.js';
@@ -241,7 +242,7 @@ export default function WatchlistSim({ pools, colors }) {
   const cell = (fn, cls) => rows.map(row => <td key={row.key} className={`l ${typeof cls === 'function' ? cls(row) : cls ?? ''}`}>{row.sim.error ? '—' : fn(row)}</td>);
 
   return <section className="t-panel" id="panel-4" aria-labelledby="wl-sim-title">
-    <div className="t-ttl"><h2 id="wl-sim-title"><b className="k">[4]</b> Simulate a deposit</h2><span className="d">replay the same position in every watched pool</span></div>
+    <div className="t-ttl"><h2 id="wl-sim-title"><b className="k">[4]</b> Simulate a deposit</h2><InfoButton label="Simulate a deposit">Replays one deposit in a ±X% price range in every watched pool over the last 24 hours, 7 days or 30 days of hourly prices, then compares the ending value with simply holding the tokens. Fees are estimates: hourly volume × fee tier × your assumed share of the pool’s liquidity, counted only while the price is in range. Choose whether to keep the range or rebalance (1% cost) when the price leaves it, then press Run.</InfoButton><span className="d">replay the same position in every watched pool</span></div>
     <div className="t-ttl-r">{span.start ? `${day(span.start)} – ${day(span.end)} · hourly · UTC` : ''}</div>
 
     <form className="rs-controls" onSubmit={submit}>

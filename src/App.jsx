@@ -9,6 +9,7 @@ import MoveNote from './MoveNote.jsx';
 import Strategies from './Strategies.jsx';
 import Watchlist from './Watchlist.jsx';
 import { useWatchlist } from './watchlist.js';
+import InfoButton from './InfoButton.jsx';
 import LpToolkit from './LpToolkit.jsx';
 import WalletButton, { shortAddress } from './WalletButton.jsx';
 import Wordmark from './Wordmark.jsx';
@@ -60,9 +61,9 @@ function readInitial() {
 const K = ({ children }) => <b className="k">[{children}]</b>;
 
 // Box-drawn panel: the title sits in the top border, an optional control in the top right.
-function Panel({ id, title, aside, right, className = '', children, ...rest }) {
+function Panel({ id, title, info, infoLabel = 'this section', aside, right, className = '', children, ...rest }) {
   return <section className={`t-panel ${className}`} id={id} {...rest}>
-    <div className="t-ttl">{title}{aside}</div>
+    <div className="t-ttl">{title}{info && <InfoButton label={infoLabel}>{info}</InfoButton>}{aside}</div>
     {right && <div className="t-ttl-r">{right}</div>}
     {children}
   </section>;
@@ -267,12 +268,12 @@ function App() {
     <main className="t-main">
       {view === 'strategies' ? <Strategies path={path} /> : view === 'watchlist' ? <Watchlist /> : view === 'lp-toolkit' ? <LpToolkit /> : <>
       <div className="t-grid t-g2">
-        <Panel title={<h2><K>w</K> Wallet</h2>}>
+        <Panel title={<h2><K>w</K> Wallet</h2>} infoLabel="Wallet" info={<>Connect a Solana wallet with <b className="k">[w]</b>. Risk Calc never asks it to sign anything or places orders; the wallet only identifies you for paper trades.</>}>
           <div>{connected && publicKey ? <><span className="c">{shortAddress(publicKey.toBase58())}</span> <span className="d">connected · {wallet?.adapter.name}</span></>
             : <><span className="d">not connected ·</span> <button type="button" className="t-link" onClick={() => document.querySelector('.wallet-btn')?.click()}>connect a Solana wallet</button></>}</div>
           <div><span className="k">Status</span>&nbsp;&nbsp; Ready. <span className="d">Planning tool, estimates only, no orders placed.</span></div>
         </Panel>
-        <Panel title={<h2><K>g</K> Go</h2>}>
+        <Panel title={<h2><K>g</K> Go</h2>} infoLabel="Go" info={<>Shortcuts: <b className="k">[P]</b> opens Paper trade to practise this idea, <b className="k">[c]</b> copies a link that reopens this exact setup, and <b className="k">[o]</b> opens the full TradingView chart in a new tab.</>}>
           <div className="t-go">
             <a href="#strategies"><K>P</K> make a paper call ↗</a>
             <button type="button" className="t-link" onClick={share}><K>c</K> {copied ? 'link copied' : 'copy trade link'}</button>
@@ -284,7 +285,8 @@ function App() {
       <CandleChart asset={inputs.symbol} source={inputs.priceSource} onSourceChange={value => update('priceSource', value)} liquidation={trade?.liquidation} />
 
       <div className="t-grid t-g-setup">
-        <Panel id="panel-2" title={<h2 id="ticket-title"><K>2</K> Trade setup</h2>} aria-labelledby="ticket-title">
+        <Panel id="panel-2" title={<h2 id="ticket-title"><K>2</K> Trade setup</h2>} aria-labelledby="ticket-title" infoLabel="Trade setup"
+          info={<>Describe the trade: asset, long or short, margin, leverage, entry and current price. Prices follow the live exchange quote unless you switch them to manual. Nothing here places an order; every panel below recalculates from these inputs.</>}>
           <div className="t-row t-row-top">
             <span className="k">side</span>
             <Opts label="Position direction" value={inputs.side} onChange={value => update('side', value)} options={[
@@ -358,7 +360,8 @@ function App() {
           </details>
         </Panel>
 
-        <Panel id="panel-3" className="result-panel" title={<h2 id="result-title"><K>3</K> Position outlook</h2>} aside={<span className="d">live estimate</span>}
+        <Panel id="panel-3" className="result-panel" title={<h2 id="result-title"><K>3</K> Position Planner</h2>} infoLabel="Position Planner"
+          info={<>Shows what the trade in <b className="k">[2]</b> would do: profit or loss at your scenario price, the margin and position size, and the estimated liquidation price. The price map puts entry, the current price, your scenario and liquidation on one scale. Use the arrow keys to move the scenario. Liquidation is an estimate that assumes isolated margin and 0.5% maintenance margin; exchange rules can differ.</>} aside={<span className="d">live estimate</span>}
           right={<span>{inputs.symbol || 'ASSET'} / USDC · {sideLabel} {number(leverageNumber, 2)}×</span>} aria-labelledby="result-title">
           {!trade ? <div className="t-empty" role="status">
             <div className="w">{waitingForQuote ? 'Waiting for a market quote' : 'Enter a valid setup'}</div>
@@ -411,7 +414,7 @@ function App() {
       <PerpMarkets key={inputs.symbol} asset={inputs.symbol} side={inputs.side} />
 
       {trade && <>
-        <Panel id="panel-6" title={<h2><K>6</K> <Opts label="Analysis views" value={activeTab} onChange={setActiveTab} options={[{ value: 'overview', label: 'your margin' }, { value: 'comparison', label: 'Leverage comparison' }]} /></h2>}>
+        <Panel id="panel-6" infoLabel="margin and leverage views" info={<><b className="w">your margin</b> shows what the scenario price does to the money you put in. <b className="w">Leverage comparison</b> repeats the same trade at other leverage levels, with each one’s liquidation price and result at your scenario; click a row to use that leverage.</>} title={<h2><K>6</K> <Opts label="Analysis views" value={activeTab} onChange={setActiveTab} options={[{ value: 'overview', label: 'your margin' }, { value: 'comparison', label: 'Leverage comparison' }]} /></h2>}>
           {activeTab === 'overview' ? <>
             <p className="d t-lead">What happens to your margin? The scenario slider drives these results.</p>
             <div className="t-stats t-cols-4 t-stats-open">
@@ -441,7 +444,7 @@ function App() {
         </Panel>
 
         <div className="t-grid t-g2">
-          <Panel id="panel-7" title={<h2><K>7</K> Target a liquidation price</h2>}>
+          <Panel id="panel-7" title={<h2><K>7</K> Target a liquidation price</h2>} infoLabel="Target a liquidation price" info={<>Work backwards: enter the price where you would accept being liquidated and this estimates the highest leverage that keeps liquidation at or beyond it. Round down, since exchange rules and fees can move the real level.</>}>
             <p className="d t-lead">Find the leverage that puts the estimated liquidation at your chosen price.</p>
             <div className="t-grid t-pair">
               <Fld label="desired liquidation" name="desiredLiquidation" value={inputs.desiredLiquidation} onChange={update} unit="USDC" error={errors.desiredLiquidation} min="0" />
@@ -452,7 +455,7 @@ function App() {
               </div>
             </div>
           </Panel>
-          <Panel id="panel-8" title={<h2><K>8</K> How it works</h2>}>
+          <Panel id="panel-8" title={<h2><K>8</K> How it works</h2>} infoLabel="How it works" info={<>The formulas behind every number on this page, with links to exchange references. Trading fees and funding are left out of P&amp;L.</>}>
             <div className="t-formulas">
               <div><span className="k">position</span> = margin × leverage · <span className="k">qty</span> = position ÷ entry</div>
               <div><span className="k">p&amp;l</span> = direction × (scenario − entry) × qty <span className="d">· costs excluded</span></div>

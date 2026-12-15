@@ -29,7 +29,7 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     const renderApp = () => renderToString(React.createElement(WalletContext.Provider,
       { value: { wallets: [], wallet: null, publicKey: null, connected: false } }, React.createElement(App)));
     const html = renderApp();
-    assert.match(html, /Position outlook/);
+    assert.match(html, /Position Planner/);
     assert.match(html, /P&amp;L at scenario price/);
     assert.match(html, /Leverage comparison/);
     assert.match(html, /Entry price mode/);
@@ -85,10 +85,10 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.match(watchlist, /Your watchlist is empty/);
     assert.match(watchlist, /aria-label="Pool address or GeckoTerminal link"/);
     globalThis.location.hash = '#lp/SOL-USDC';
-    assert.match(renderApp(), /Position outlook/);
+    assert.match(renderApp(), /Position Planner/);
     globalThis.location.hash = '#paper-trade';
     const removed = renderApp();
-    assert.match(removed, /Position outlook/);
+    assert.match(removed, /Position Planner/);
     assert.doesNotMatch(removed, /Enter arena|href="#paper-trade"/);
     globalThis.location.hash = '';
     saved = { entryMode: 'live', priceMode: 'live' };

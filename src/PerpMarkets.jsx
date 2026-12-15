@@ -1,3 +1,4 @@
+import InfoButton from './InfoButton.jsx';
 import { useEffect, useState } from 'react';
 import { rankMarkets } from './perpRanking.js';
 
@@ -63,7 +64,7 @@ export default function PerpMarkets({ asset, side }) {
   }, [shown.length, rows.length]);
 
   return <section className="t-panel perp-markets" id="panel-5" aria-labelledby="perp-title">
-    <div className="t-ttl"><h2 id="perp-title"><b className="k">[5]</b> Perp funding &amp; basis</h2><span className="d">{asset || 'asset'} · {side}{data?.coin && ' · ' + data.coin}</span></div>
+    <div className="t-ttl"><h2 id="perp-title"><b className="k">[5]</b> Perp funding &amp; basis</h2><InfoButton label="Perp funding and basis">Perpetual contracts for this asset on decentralized exchanges. <b className="w">Funding</b> is the periodic payment between longs and shorts; the side column says whether your side receives or pays it. <b className="w">Basis</b> is the contract price’s gap to the index in basis points. Funding intervals differ by venue. Move with <b className="k">[j]</b>/<b className="k">[k]</b>.</InfoButton><span className="d">{asset || 'asset'} · {side}{data?.coin && ' · ' + data.coin}</span></div>
     {rows.length > 0 && <div className="t-ttl-r"><label htmlFor="perp-sort">sort</label> <select id="perp-sort" className="t-sel" value={sort} onChange={event => setSort(event.target.value)}>
       <option value="funding">funding for {side}s</option>
       <option value="basis">basis closest to zero</option>
