@@ -1,10 +1,10 @@
 # OmniFi
 
-OmniFi is a React and Vite app for exploring leveraged crypto positions. Use **Risk Calc** to test a linear, USDC-margined perpetual position, **Paper trade** to make timed virtual calls, **LP Toolkit** to find the DEXes that list a pair, or **Watchlist** to compare up to four pools side by side. All of them work without a wallet. OmniFi places no real orders and moves no funds.
+OmniFi is a React and Vite app for exploring leveraged crypto positions. Use **Perp Planner** to test a linear, USDC-margined perpetual position, **Paper trade** to make timed virtual calls, **LP Toolkit** to find the DEXes that list a pair, or **Watchlist** to compare up to four pools side by side. All of them work without a wallet. OmniFi places no real orders and moves no funds.
 
-Use the terminal navigation at the top to switch views. Risk Calc opens by default. The URL fragments `#risk-calc`, `#strategies`, `#lp-toolkit` and `#watchlist` open each view directly. Press `?` for keyboard shortcuts and `T` to switch between monochrome and violet themes.
+Use the terminal navigation at the top to switch views. Perp Planner opens by default. The URL fragments `#risk-calc`, `#strategies`, `#lp-toolkit` and `#watchlist` open each view directly. Press `?` for keyboard shortcuts and `T` to switch between monochrome and violet themes.
 
-## Risk Calc
+## Perp Planner
 
 ### Set up a position
 
@@ -34,7 +34,7 @@ The scenario starts at the current price. Drag the slider, type a positive price
 
 For example, a long with 100 USDC margin at 5× controls 500 USDC. At an entry price of 100 USDC, that buys exposure to five units. A scenario price of 102 produces a 10 USDC gain, or 10% on margin. A short with the same inputs loses 10 USDC.
 
-Liquidation assumes isolated margin and 0.5% maintenance. Exchange risk tiers, mark prices and partial liquidation rules can change the actual threshold. Take profit, stop loss, fees, funding and slippage have no effect on Risk Calc results.
+Liquidation assumes isolated margin and 0.5% maintenance. Exchange risk tiers, mark prices and partial liquidation rules can change the actual threshold. Take profit, stop loss, fees, funding and slippage have no effect on Perp Planner results.
 
 ### Market view and move context
 
@@ -42,7 +42,7 @@ The selected token shows a simple **Bullish**, **Bearish** or **Sideways** marke
 
 ### Why did it move?
 
-Risk Calc checks the selected asset's CoinGecko 24-hour price change. Moves of 5% or more produce a short, sourced note using recent CoinGecko news, any recent Coin Insight, matching category move, top gainers or losers placement, and matching pools in CoinGecko's current new-pool sample. Recent coin-specific news headlines link directly to the publisher and appear even below the 5% threshold. The note refreshes every five minutes while the view is open. Missing paid-plan data is omitted, and the note describes observed context rather than asserting a proven cause. Notes are shown in OmniFi and are not sent to external channels.
+Perp Planner checks the selected asset's CoinGecko 24-hour price change. Moves of 5% or more produce a short, sourced note using recent CoinGecko news, any recent Coin Insight, matching category move, top gainers or losers placement, and matching pools in CoinGecko's current new-pool sample. Recent coin-specific news headlines link directly to the publisher and appear even below the 5% threshold. The note refreshes every five minutes while the view is open. Missing paid-plan data is omitted, and the note describes observed context rather than asserting a proven cause. Notes are shown in OmniFi and are not sent to external channels.
 
 ### Compare perpetual markets
 
@@ -60,7 +60,7 @@ OmniFi saves trade inputs in browser local storage. **Copy trade link** includes
 
 ## Paper trade
 
-Open **Paper trade** from the navigation, or from Risk Calc's **Make a paper call** button, which carries over the pair, leverage (up to 30×) and margin and highlights the call that matches your side.
+Open **Paper trade** from the navigation, or from Perp Planner's **Make a paper call** button, which carries over the pair, leverage (up to 30×) and margin and highlights the call that matches your side.
 
 1. **Pick an asset and duration.** The lobby shows six Hyperliquid perpetual markets. Choose a 5 or 15 minute call.
 2. **Make a call.** Set margin, leverage, stop loss and take profit, then choose up or down. The starting virtual balance is $10,000 and calls reserve margin until settled.
@@ -79,8 +79,8 @@ Open **Watchlist** (`#watchlist`, or press `W`) to compare up to four pools from
 ## Market data and connectivity
 
 - **Watchlist** reads each pool and its daily volume through the server every minute, using the configured CoinGecko key or the keyless GeckoTerminal API. The server caches a list for 60 seconds.
-- **Risk Calc** uses public WebSocket last trades for Binance `ASSETUSDC` or Coinbase `ASSET-USDC`. The feed flags quotes older than 30 seconds as stale and retries disconnected streams with increasing delays. If a market has no quote, switch exchanges or enter both prices manually. Spot prices can differ from perpetual mark prices.
-- **TradingView** loads its own data through an external script and iframe. Risk Calc charts the selected USDC spot market. Chart prices can differ from the prices used for calculations and settlement. If the chart is blank, check whether the browser allows TradingView embeds.
+- **Perp Planner** uses public WebSocket last trades for Binance `ASSETUSDC` or Coinbase `ASSET-USDC`. The feed flags quotes older than 30 seconds as stale and retries disconnected streams with increasing delays. If a market has no quote, switch exchanges or enter both prices manually. Spot prices can differ from perpetual mark prices.
+- **TradingView** loads its own data through an external script and iframe. Perp Planner charts the selected USDC spot market. Chart prices can differ from the prices used for calculations and settlement. If the chart is blank, check whether the browser allows TradingView embeds.
 
 ## Optional Solana wallet
 

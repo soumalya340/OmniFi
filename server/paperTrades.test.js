@@ -1,19 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, sign } from 'node:crypto';
-import { PublicKey } from '@solana/web3.js';
 import { paperStats } from '../src/paperTrade.js';
-import { paperTradesResponse, verifyPaperWallet } from './paperTrades.js';
+import { paperTradesResponse } from './paperTrades.js';
+import { verifyPrivyUser } from './identity.js';
 
-test('paper trade access requires a recent wallet signature', async () => {
-  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-  const wallet = new PublicKey(publicKey.export({ format: 'der', type: 'spki' }).subarray(-32)).toBase58();
-  const issued = Date.now();
-  const message = Buffer.from(`OmniFi paper trade history\nWallet: ${wallet}\nIssued: ${issued}`);
-  const headers = new Headers({ 'x-paper-wallet': wallet, 'x-paper-issued': String(issued), 'x-paper-signature': sign(null, message, privateKey).toString('base64') });
-  assert.equal(verifyPaperWallet(headers, issued), wallet);
-  assert.equal(verifyPaperWallet(headers, issued + 11 * 60_000), null);
-  assert.equal((await paperTradesResponse('GET', new Headers(), null, {})).status, 401);
+const env = { PRIVY_APP_ID: 'app', PRIVY_APP_SECRET: 'secret' };
+const verify = async token => { if (token !== 'good') throw new Error('invalid token'); return { user_id: 'did:privy:abc' }; };
+const bearer = token => new Headers({ authorization: `Bearer ${token}` });
+
+test('paper trade access requires a verified Privy access token', async () => {
+  assert.equal(await verifyPrivyUser(bearer('good'), env, verify), 'did:privy:abc');
+  assert.equal(await verifyPrivyUser(bearer('forged'), env, verify), null);
+  assert.equal(await verifyPrivyUser(new Headers(), env, verify), null);
+  assert.equal(await verifyPrivyUser(bearer('good'), {}, verify), null);
+  assert.equal((await paperTradesResponse('GET', new Headers(), null, env, verify)).status, 401);
+  assert.equal((await paperTradesResponse('GET', bearer('forged'), null, env, verify)).status, 401);
+});
+
+test('without Privy keys or a database the API says what is missing', async () => {
+  assert.equal((await paperTradesResponse('GET', bearer('good'), null, {}, verify)).status, 503);
+  assert.equal((await paperTradesResponse('GET', bearer('good'), null, env, verify)).status, 503);
 });
 
 test('wins, losses, draws and net P&L use settled calls only', () => {

@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { WalletContext } from '@solana/wallet-adapter-react';
 import { renderToString } from 'react-dom/server';
 import { createServer } from 'vite';
 import { createServer as createHttpServer } from 'node:http';
@@ -26,10 +25,10 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
   });
   try {
     const { default: App } = await server.ssrLoadModule('/src/App.jsx');
-    const renderApp = () => renderToString(React.createElement(WalletContext.Provider,
-      { value: { wallets: [], wallet: null, publicKey: null, connected: false } }, React.createElement(App)));
+    const renderApp = () => renderToString(React.createElement(App));
     const html = renderApp();
-    assert.match(html, /Perp planner &amp; risk calculator/);
+    assert.match(html, /<h1>Perp Planner<\/h1>/);
+    assert.match(html, /href="#risk-calc"[^>]*><b>\[R\]<\/b> Perp Planner/);
     assert.match(html, /Result/);
     assert.match(html, /P&amp;L at scenario price/);
     assert.match(html, /Estimated Liquidation Price/);
@@ -87,7 +86,7 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.doesNotMatch(result, /LP management|href="#lp"/);
     globalThis.location.hash = '#strategies/SOL?side=short&lev=10&margin=490';
     const handoff = renderApp().replaceAll('<!-- -->', '');
-    assert.match(handoff, /Carried from Risk Calc: short 10× on SOL/);
+    assert.match(handoff, /Carried from Perp Planner: short 10× on SOL/);
     assert.match(handoff, /paper-call-button down is-planned/);
     assert.match(handoff, /id="paper-margin"[^>]*value="490"/);
     globalThis.location.hash = '#watchlist';

@@ -12,9 +12,10 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@neondatabase/serverless": "^1.2.2",
-    "@solana/wallet-adapter-base": "^0.9.28",
-    "@solana/wallet-adapter-react": "^0.15.40",
+    "@privy-io/node": "^0.43.0",
+    "@privy-io/react-auth": "^3.53.1",
     "@solana/web3.js": "^1.99.0",
+    "@stripe/stripe-js": "^10.5.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "dotenv": "^18.0.10",

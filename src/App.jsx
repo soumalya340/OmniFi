@@ -11,10 +11,9 @@ import Watchlist from './Watchlist.jsx';
 import { useWatchlist } from './watchlist.js';
 import InfoButton from './InfoButton.jsx';
 import LpToolkit from './LpToolkit.jsx';
-import WalletButton, { shortAddress } from './WalletButton.jsx';
+import IdentityButton from './IdentityButton.jsx';
 import Wordmark from './Wordmark.jsx';
 import NetInfo from './NetInfo.jsx';
-import { useWallet } from '@solana/wallet-adapter-react';
 
 const STORAGE_KEY = 'omnifi-perp-calculator-v1';
 const THEME_KEY = 'omnifi-theme';
@@ -180,7 +179,7 @@ function MarginBar({ margin, pnl, liquidated }) {
   </div>;
 }
 
-const views = { 'risk-calc': 'Risk Calc', strategies: 'Paper trade', 'lp-toolkit': 'LP Toolkit', watchlist: 'Watchlist' };
+const views = { 'risk-calc': 'Perp Planner', strategies: 'Paper trade', 'lp-toolkit': 'LP Toolkit', watchlist: 'Watchlist' };
 const networkName = 'Solana Mainnet';
 
 function App() {
@@ -205,7 +204,6 @@ function App() {
   const [announce, setAnnounce] = useState('');
   const helpRef = useRef(null);
   const announced = useRef(false);
-  const { publicKey, connected, wallet } = useWallet();
   const needsLivePrice = inputs.entryMode === 'live' || inputs.priceMode === 'live';
   const livePrice = useLivePrice(view === 'risk-calc' && needsLivePrice, inputs.priceSource, inputs.symbol);
   // A live entry locks at the first quote so the plan holds still; "follow live" lets it drift with every tick.
@@ -365,22 +363,22 @@ function App() {
     <a className="t-sr t-skip" href="#panel-2" onClick={event => { event.preventDefault(); document.getElementById('field-scenario')?.focus(); document.getElementById('panel-2')?.scrollIntoView({ block: 'start' }); }}>Skip to result</a>
     <header className="t-panel t-hdr">
       <nav className="t-nav" aria-label="Main menu">
-        <a href="#risk-calc" aria-current={view === 'risk-calc' ? 'page' : undefined}><b>[R]</b> Risk Calc</a>
+        <a href="#risk-calc" aria-current={view === 'risk-calc' ? 'page' : undefined}><b>[R]</b> Perp Planner</a>
         <a href="#strategies" aria-current={view === 'strategies' ? 'page' : undefined}><b>[P]</b> Paper trade</a>
         <a href="#lp-toolkit" aria-current={view === 'lp-toolkit' ? 'page' : undefined}><b>[L]</b> LP Toolkit</a>
         <a href="#watchlist" aria-current={view === 'watchlist' ? 'page' : undefined}><b>[W]</b> Watchlist{watching > 0 && <span className="t-nav-count" aria-label={`, ${watching} ${watching === 1 ? 'pool' : 'pools'} watched`}>[{watching}]</span>}</a>
         <button type="button" onClick={() => setTheme(current => current === 'mono' ? 'violet' : 'mono')}><b>[T]</b> theme</button>
         <button type="button" onClick={() => setHelpOpen(true)}><b>[?]</b> help</button>
       </nav>
-      <div className="t-wordmark"><Wordmark /><span className="t-tag">perp planner · {views[view].toLowerCase()}<br />estimates only · no orders placed</span></div>
-      <div className="t-hdr-r"><NetInfo name={networkName} /><WalletButton /></div>
+      <div className="t-wordmark"><Wordmark /><span className="t-tag">{view === 'risk-calc' ? 'perp planner' : `perp planner · ${views[view].toLowerCase()}`}<br />estimates only · no orders placed</span></div>
+      <div className="t-hdr-r"><NetInfo name={networkName} /><IdentityButton /></div>
     </header>
 
     <main className="t-main">
       {view === 'strategies' ? <Strategies path={path} plan={plan} /> : view === 'watchlist' ? <Watchlist /> : view === 'lp-toolkit' ? <LpToolkit /> : <>
       <div className="t-intro">
-        <h1>Perp planner &amp; risk calculator</h1>
-        <p>New to perps? A perpetual futures trade lets you take a leveraged position on a price rising or falling. Enter your margin, leverage, entry, and closing price to see the estimated profit or loss and liquidation level. This planner places no orders.</p>
+        <h1>Perp Planner</h1>
+        <p>New to perps? A perpetual futures trade lets you take a leveraged position on a price rising or falling. Enter your margin, leverage, entry, and closing price to see the estimated profit or loss and liquidation level. You can also check recent news and compare available funding rates across DEXes. Funding is not included in the profit or loss estimate, and this planner places no orders.</p>
       </div>
       <div className="t-sr" role="status" aria-live="polite">{announce}</div>
       <div className="t-grid t-g-setup">
@@ -588,7 +586,7 @@ function App() {
           <div><span className="k">v</span> tradingview / candles</div><div><span className="k">Esc</span> close help</div>
           <div><span className="k">j / k</span> move funding row</div><div><span className="k">A</span> all contracts</div>
           <div><span className="k">p</span> practise this plan</div><div><span className="k">1–8</span> jump to panel</div>
-          <div><span className="k">w</span> wallet</div><div><span className="k">T</span> theme</div>
+          <div><span className="k">w</span> sign in</div><div><span className="k">T</span> theme</div>
           <div><span className="k">paper:</span> Enter arena · u/d call</div><div><span className="k">paper:</span> m market · x close</div>
           <div><span className="k">?</span> this help</div>
         </div>
