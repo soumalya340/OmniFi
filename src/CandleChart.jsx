@@ -141,8 +141,8 @@ export default function CandleChart({ asset, source, onSourceChange, liquidation
   const last = state.candles?.at(-1);
   const ohlc = useMemo(() => last && ['O', 'H', 'L', 'C'].map(k => [k, fixed(last[k.toLowerCase()])]), [last]);
 
-  return <section className="t-panel" id="panel-3" aria-labelledby="chart-title">
-    <div className="t-ttl"><h2 id="chart-title"><b className="k">[3]</b> Market chart</h2><InfoButton label="Market chart">The selected asset’s USDC spot price. Press <b className="k">[v]</b> to switch between the TradingView chart and OmniFi’s own candles, which also draw your entry and estimated liquidation line. TradingView prices can differ slightly from the exchange quote used for the calculations.</InfoButton>
+  return <section className="t-panel" id="panel-6" aria-labelledby="chart-title">
+    <div className="t-ttl"><h2 id="chart-title"><b className="k">[6]</b> Market chart</h2><InfoButton label="Market chart">The selected asset’s USDC spot price. Press <b className="k">[v]</b> to switch between the TradingView chart and OmniFi’s own candles, which also draw your entry and estimated liquidation line. TradingView prices can differ slightly from the exchange quote used for the calculations.</InfoButton>
       <span className="t-frames" role="radiogroup" aria-label="Chart timeframe">{CHART_FRAMES.map(f => <button key={f} type="button" role="radio" aria-checked={frame === f} onClick={() => setFrame(f)}>{f}</button>)}</span>
     </div>
     <div className="t-ttl-r"><label htmlFor="chart-source">exchange</label> <select id="chart-source" className="t-sel" value={source} onChange={event => onSourceChange(event.target.value)}>{EXCHANGES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></div>

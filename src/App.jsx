@@ -36,7 +36,7 @@ function plainPrice(value) { return Number.isFinite(value) && value >= 0 ? fixed
 function price(value) { return Number.isFinite(value) && value >= 0 ? `${plainPrice(value)} USDC` : '—'; }
 function editablePrice(value) {
   if (!Number.isFinite(value)) return '';
-  return value.toFixed(priceDigits(value)).replace(/\.?0+$/, '');
+  return value.toFixed(priceDigits(value));
 }
 function number(value, digits = 4) { return Number.isFinite(value) ? new Intl.NumberFormat('en-US', { maximumFractionDigits: digits }).format(value) : '—'; }
 function percent(value) { return Number.isFinite(value) ? `${PERCENT.format(value).replace(/^-/, '−')}%` : '—'; }
@@ -146,7 +146,15 @@ function PriceMap({ trade, scenarioPrice }) {
   place([2, 3], liq, `liq ${plainPrice(trade.liquidation)}`, 'r');
   if (scenarioPrice > 0) place([3, 2], at(scenarioPrice), `scen ${plainPrice(scenarioPrice)}`, 'k');
   const draw = cells => cells.map((cell, i) => cell ? <span key={i} className={cell[1]}>{cell[0]}</span> : ' ');
-  const caption = 'lower price'.padEnd(W - 'higher price'.length) + 'higher price';
+  const caption = 'lower price'.padEnd(Math.max(0, W - 'higher price'.length)) + 'higher price';
+  // Narrow screens get a legend above the axis instead of labels that collide.
+  const narrow = W < 56;
+  const legend = [['◆', 'w', 'entry', trade.entry], ['│', 'd', 'now', trade.mark], ['●', 'k', 'scenario', scenarioPrice], ['┃', 'r', 'liquidation', trade.liquidation]].filter(item => item[3] > 0);
+  if (narrow) return <div ref={ref} className="t-pmap" role="img" aria-label={`Entry ${price(trade.entry)}, current ${price(trade.mark)}, liquidation ${price(trade.liquidation)}${scenarioPrice > 0 ? `, scenario ${price(scenarioPrice)}` : ''}`}>
+    {legend.map(([glyph, cls, label, value]) => <div key={label}><span className={cls}>{glyph}</span> <span className="d">{label}</span> <span className="w">{plainPrice(value)}</span></div>)}
+    <div>{line.map(([ch, cls], i) => <span key={i} className={cls}>{ch}</span>)}</div>
+    <div className="d">{caption}</div>
+  </div>;
   return <div ref={ref} className="t-pmap" role="img" aria-label={`Entry ${price(trade.entry)}, current ${price(trade.mark)}, liquidation ${price(trade.liquidation)}${scenarioPrice > 0 ? `, scenario ${price(scenarioPrice)}` : ''}`}>
     <div>{draw(rows[0])}</div><div>{draw(rows[1])}</div>
     <div>{line.map(([ch, cls], i) => <span key={i} className={cls}>{ch}</span>)}</div>
@@ -185,22 +193,32 @@ function App() {
   const watching = useWatchlist().list.length;
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem(THEME_KEY) || 'violet'; } catch { return 'violet'; } });
   const [helpOpen, setHelpOpen] = useState(false);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [scenario, setScenario] = useState(null);
-  const [capped, setCapped] = useState(false);
+  const [leverageDraft, setLeverageDraft] = useState(null);
+  const [followEntry, setFollowEntry] = useState(false);
+  const [lock, setLock] = useState(null);
+  const [seedPending, setSeedPending] = useState(true);
+  const [seeded, setSeeded] = useState(false);
+  const [resultVisible, setResultVisible] = useState(true);
+  const [marketOpen, setMarketOpen] = useState(() => typeof matchMedia === 'undefined' || !matchMedia('(max-width: 760px)').matches);
   const [announce, setAnnounce] = useState('');
   const helpRef = useRef(null);
   const announced = useRef(false);
   const { publicKey, connected, wallet } = useWallet();
   const needsLivePrice = inputs.entryMode === 'live' || inputs.priceMode === 'live';
   const livePrice = useLivePrice(view === 'risk-calc' && needsLivePrice, inputs.priceSource, inputs.symbol);
-  const effectiveInputs = useMemo(() => withBasicScenario(resolveTradePrices(inputs, livePrice.priceText)), [inputs, livePrice.priceText]);
+  // A live entry locks at the first quote so the plan holds still; "follow live" lets it drift with every tick.
+  const lockedEntry = inputs.entryMode === 'live' && !followEntry && lock?.symbol === inputs.symbol && lock?.source === inputs.priceSource ? lock.text : null;
+  const effectiveInputs = useMemo(() => withBasicScenario(resolveTradePrices(lockedEntry ? { ...inputs, entryMode: 'manual', entry: lockedEntry } : inputs, livePrice.priceText)), [inputs, lockedEntry, livePrice.priceText]);
   const { trade, errors } = useMemo(() => calculateTrade(effectiveInputs), [effectiveInputs]);
   const comparisons = useMemo(() => trade ? compareLeverages(effectiveInputs) : [], [effectiveInputs, trade]);
   const tvSymbol = tradingViewSymbol(inputs.priceSource, inputs.symbol);
   const fullChart = tvSymbol ? tradingViewChartUrl(tvSymbol) : 'https://www.tradingview.com/';
 
+  useEffect(() => {
+    if (inputs.entryMode === 'live' && !followEntry && livePrice.priceText && !(lock?.symbol === inputs.symbol && lock?.source === inputs.priceSource)) setLock({ symbol: inputs.symbol, source: inputs.priceSource, text: livePrice.priceText });
+  }, [inputs.entryMode, inputs.symbol, inputs.priceSource, followEntry, livePrice.priceText, lock]);
   useEffect(() => { document.documentElement.dataset.theme = `terminal-${theme}`; try { localStorage.setItem(THEME_KEY, theme); } catch {} }, [theme]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(inputs)); } catch {} }, [inputs]);
   useEffect(() => {
@@ -211,17 +229,27 @@ function App() {
   }, []);
 
   const update = (name, value) => setInputs(previous => ({ ...previous, [name]: value }));
+  const stopSeeding = () => { setSeeded(false); setSeedPending(false); };
   const setClosingPrice = value => {
+    stopSeeding();
     setScenario(value);
     setInputs(previous => ({ ...previous, mark: value, priceMode: 'manual' }));
   };
   const setClosingMode = value => {
     if (value === inputs.priceMode) return;
+    stopSeeding();
     if (value === 'live') setScenario(null);
     else setScenario(livePrice.priceText || inputs.mark);
     setInputs(previous => ({ ...previous, priceMode: value, mark: value === 'manual' ? livePrice.priceText || previous.mark : previous.mark }));
   };
-  const setLeverage = value => update('leverage', String(Math.max(1, Math.min(MAX_LEVERAGE, Math.round(value)))));
+  const setLeverage = value => { setLeverageDraft(null); update('leverage', String(Math.max(1, Math.min(MAX_LEVERAGE, Math.round(value))))); };
+  // Switching to manual keeps the entry you were looking at; switching to live locks at the next quote.
+  const setEntryMode = value => {
+    stopSeeding();
+    if (value === 'live') { setFollowEntry(false); setLock(null); }
+    setInputs(previous => ({ ...previous, entryMode: value, ...(value === 'manual' && Number(effectiveInputs.entry) > 0 ? { entry: editablePrice(Number(effectiveInputs.entry)) } : {}) }));
+  };
+  const lockNow = () => { setFollowEntry(false); setLock(livePrice.priceText ? { symbol: inputs.symbol, source: inputs.priceSource, text: livePrice.priceText } : null); };
   const share = async () => {
     const url = new URL(location.href);
     url.search = new URLSearchParams(inputs).toString();
@@ -251,6 +279,9 @@ function App() {
     trade.thresholdReached && 'The selected current price has reached the estimated liquidation level.',
   ].filter(Boolean) : [];
   const sliderValue = shown ? (scenarioResult ? scenarioValue : shown.mark) : 0;
+  const sliderFill = sliderMax > sliderMin ? `${Math.max(0, Math.min(100, (sliderValue - sliderMin) / (sliderMax - sliderMin) * 100))}%` : '0%';
+  const planDead = !!trade && (scenarioIsLiquidated || trade.thresholdReached);
+  const entryShown = lockedEntry ? editablePrice(Number(lockedEntry)) : livePrice.price ? editablePrice(livePrice.price) : '';
   const feedLabel = { live: 'live', stale: 'stale', unavailable: 'no quote', invalid: 'no quote', reconnecting: 'reconnecting' }[livePrice.status] || 'connecting';
   const feedTone = livePrice.status === 'live' ? 'g' : ['stale', 'unavailable', 'invalid'].includes(livePrice.status) ? 'r' : 'y';
   const nudgeScenario = direction => shown && setClosingPrice(editablePrice(Math.max(0.0000000001, (scenarioValue || shown.entry) + shown.entry * 0.01 * direction)));
@@ -264,6 +295,22 @@ function App() {
     const timer = setTimeout(() => setAnnounce(summaryRef.current), 800);
     return () => clearTimeout(timer);
   }, [announceKey]);
+  // With a live entry the plan starts at zero P&L, so the scenario starts 5% against your side until you pick one.
+  useEffect(() => {
+    if (!(seedPending || seeded) || !trade || !lockedEntry || inputs.entryMode !== 'live' || inputs.priceMode !== 'live') return;
+    const target = editablePrice(trade.entry * (1 + (trade.direction === 1 ? -0.05 : 0.05)));
+    if (scenario !== target) setScenario(target);
+    if (!seeded) { setSeeded(true); setSeedPending(false); }
+  }, [seedPending, seeded, trade, lockedEntry, inputs.entryMode, inputs.priceMode, scenario]);
+  // On phones a bar keeps P&L and liquidation in view whenever the Result panel is off screen.
+  useEffect(() => {
+    if (view !== 'risk-calc' || typeof IntersectionObserver === 'undefined') return;
+    const node = document.getElementById('panel-2');
+    if (!node) return;
+    const observer = new IntersectionObserver(([entry]) => setResultVisible(entry.isIntersecting), { threshold: 0.2 });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [view]);
   // The help dialog takes focus when it opens and hands it back when it closes.
   useEffect(() => {
     if (!helpOpen) return;
@@ -291,11 +338,14 @@ function App() {
       if (key === 's') update('side', 'short');
       if (key === 'c') share();
       if (key === 'o') window.open(fullChart, '_blank', 'noopener');
-      if (key === 'a') setAdvancedOpen(open => !open);
+      if (key === 'p' && trade && !planDead) location.hash = paperHref.slice(1);
       if (key === '+' || key === '=') setLeverage(Number(inputs.leverage) + 1);
       if (key === '-') setLeverage(Number(inputs.leverage) - 1);
-      if (key === '0') setScenario(null);
-      if (/^[1-8]$/.test(key)) document.getElementById(`panel-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (key === '0') { stopSeeding(); setScenario(null); }
+      if (/^[1-8]$/.test(key)) {
+        if (Number(key) >= 6) setMarketOpen(true);
+        window.setTimeout(() => document.getElementById(`panel-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+      }
       if (key === 'ArrowLeft' || key === 'ArrowRight') { event.preventDefault(); nudgeScenario(key === 'ArrowRight' ? 1 : -1); }
     };
     document.addEventListener('keydown', onKey);
@@ -312,6 +362,7 @@ function App() {
   const fixFields = invalidFields.length ? invalidFields.join(', ') : 'the highlighted fields';
 
   return <div className="t-app">
+    <a className="t-sr t-skip" href="#panel-2" onClick={event => { event.preventDefault(); document.getElementById('field-scenario')?.focus(); document.getElementById('panel-2')?.scrollIntoView({ block: 'start' }); }}>Skip to result</a>
     <header className="t-panel t-hdr">
       <nav className="t-nav" aria-label="Main menu">
         <a href="#risk-calc" aria-current={view === 'risk-calc' ? 'page' : undefined}><b>[R]</b> Risk Calc</a>
@@ -333,7 +384,7 @@ function App() {
         <Panel id="panel-1" title={<h2 id="ticket-title"><K>1</K> Trade setup</h2>} aria-labelledby="ticket-title" infoLabel="Trade setup"
           info={<>Describe the trade: pair, long or short, margin, leverage, entry and current price. The chart and every panel follow the pair (<b className="k">[/]</b> jumps to it). Prices follow the live exchange quote unless you switch them to manual. Nothing here places an order; every panel recalculates from these inputs.</>}>
           <div className="t-row t-row-top">
-            <label className="d" htmlFor="field-symbol">pair <span className="t-hint">[/]</span></label>
+            <label className="d" htmlFor="field-symbol">pair <span className="t-hint" aria-hidden="true"><span className="k">[/]</span></span></label>
             <select id="field-symbol" name="symbol" className="t-sel" value={inputs.symbol} onChange={event => update('symbol', event.target.value)}>
               {RISK_ASSETS.map(asset => <option key={asset} value={asset}>{`${asset}-${pairQuote}`}</option>)}
             </select>
@@ -341,26 +392,29 @@ function App() {
           <div className="t-row">
             <span className="d">side</span>
             <Opts label="Position direction" value={inputs.side} onChange={value => update('side', value)} options={[
-              { value: 'long', label: <><span className="t-hint">[l]</span> ↗ long</>, className: 'long' },
-              { value: 'short', label: <><span className="t-hint">[s]</span> ↘ short</>, className: 'short' },
+              { value: 'long', label: <><span className="t-hint" aria-hidden="true">[l]</span> ↗ long</>, className: 'long' },
+              { value: 'short', label: <><span className="t-hint" aria-hidden="true">[s]</span> ↘ short</>, className: 'short' },
             ]} />
           </div>
           <div className="t-grid t-pair">
             <Fld label="margin" name="margin" value={inputs.margin} onChange={update} unit="USDC" error={errors.margin} min="0" />
           </div>
           <div className="t-row t-row-lev">
-            <label className="d" htmlFor="field-leverage">leverage <span className="t-hint">[-][+]</span></label>
+            <label className="d" htmlFor="field-leverage">leverage <span className="t-hint" aria-hidden="true"><span className="k">[-][+]</span></span></label>
             <span className="t-lev">
-              <button type="button" className="t-btn" aria-label="Decrease leverage" onClick={() => { setCapped(false); setLeverage(leverageNumber - 1); }} disabled={leverageNumber <= 1}>−</button>
-              <span className="t-lev-v"><input id="field-leverage" name="leverage" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={inputs.leverage} aria-invalid={!!errors.leverage} className="num"
-                size={Math.max(1, String(inputs.leverage).length)} onChange={event => { const next = normalizeLeverageInput(event.target.value); if (next !== null) { update('leverage', next); setCapped(Number(event.target.value) > MAX_LEVERAGE); } }} />×</span>
-              <button type="button" className="t-btn" aria-label="Increase leverage" onClick={() => { setCapped(false); setLeverage(leverageNumber + 1); }} disabled={leverageNumber >= MAX_LEVERAGE}>+</button>
+              <button type="button" className="t-btn" aria-label="Decrease leverage" onClick={() => setLeverage(leverageNumber - 1)} disabled={leverageNumber <= 1}>−</button>
+              <span className="t-lev-v"><input id="field-leverage" name="leverage" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={leverageDraft ?? inputs.leverage} aria-invalid={!!errors.leverage} className="num"
+                size={Math.max(1, String(leverageDraft ?? inputs.leverage).length)}
+                onChange={event => { const raw = event.target.value; if (!/^\d*$/.test(raw)) return; setLeverageDraft(raw); if (raw === '' || Number(raw) <= MAX_LEVERAGE) update('leverage', raw === '' ? '' : String(Math.max(1, Number(raw)))); }}
+                onBlur={() => { if (leverageDraft !== null) { update('leverage', normalizeLeverageInput(leverageDraft)); setLeverageDraft(null); } }} />×</span>
+              <button type="button" className="t-btn" aria-label="Increase leverage" onClick={() => setLeverage(leverageNumber + 1)} disabled={leverageNumber >= MAX_LEVERAGE}>+</button>
             </span>
           </div>
-          <Opts label="Quick leverage" className="t-chips-end" value={leverageNumber} onChange={value => { setCapped(false); setLeverage(value); }} options={QUICK_LEVERAGE.map(level => ({ value: level, label: `${level}×` }))} />
+          <Opts label="Quick leverage" className="t-chips-end" value={leverageNumber} onChange={setLeverage} options={QUICK_LEVERAGE.map(level => ({ value: level, label: `${level}×` }))} />
           {errors.leverage ? <p className="t-note r">{errors.leverage}</p>
-            : capped ? <p className="t-note y" role="status">Capped at {MAX_LEVERAGE}×, the highest leverage Risk Calc models.</p>
+            : leverageDraft !== null && Number(leverageDraft) > MAX_LEVERAGE ? <p className="t-note y" role="status">Leverage is capped at {MAX_LEVERAGE}× when you leave this field.</p>
             : <p className="t-note">Margin is what you put in. <span className="w">{marginNumber > 0 && leverageNumber > 0 ? `${money(marginNumber)} at ${number(leverageNumber, 2)}× controls about ${money(marginNumber * leverageNumber, 0)} of position.` : 'Position size equals margin × leverage.'}</span></p>}
+          {shown && leverageNumber > 100 && <p className="t-note y">Above 100× is more than most venues offer, and liquidation sits {percent(shown.distancePercent)} from current.</p>}
 
           <div className="t-hr" />
           <div className="t-sect">entry price</div>
@@ -380,12 +434,14 @@ function App() {
 
           <div className="t-row t-row-gap">
             <span className="d">entry</span>
-            <Opts label="Entry price mode" value={inputs.entryMode} onChange={value => update('entryMode', value)} options={[{ value: 'manual', label: 'manual' }, { value: 'live', label: 'live' }]} />
+            <Opts label="Entry price mode" value={inputs.entryMode} onChange={setEntryMode} options={[{ value: 'manual', label: 'manual' }, { value: 'live', label: 'live' }]} />
           </div>
           {inputs.entryMode === 'manual'
             ? <Fld name="entry" value={inputs.entry} onChange={update} unit="your fill price" error={errors.entry} min="0" aria-label="Your entry" />
-            : <Fld name="entry" value={livePrice.price ? editablePrice(livePrice.price) : ''} placeholder="waiting for quote" readOnly unit="live entry ref" aria-label="Live entry reference" />}
-          <p className="t-note">For an existing position, enter your actual fill price.</p>
+            : <Fld name="entry" value={entryShown} placeholder="waiting for quote" readOnly unit={lockedEntry ? 'locked at first quote' : 'live entry'} aria-label="Live entry reference" />}
+          {inputs.entryMode === 'live'
+            ? <p className="t-note">{lockedEntry ? 'Entry is locked so your plan holds still.' : 'Entry follows every live tick.'} <button type="button" className="t-link" onClick={lockedEntry ? () => setFollowEntry(true) : lockNow}>{lockedEntry ? 'follow live' : 'lock at current'}</button></p>
+            : <p className="t-note">For an existing position, enter your actual fill price.</p>}
 
           <div className="t-row t-row-gap">
             <span className="d">closing price</span>
@@ -396,35 +452,21 @@ function App() {
             : <Fld name="mark" value={livePrice.price ? editablePrice(livePrice.price) : ''} placeholder="waiting for quote" readOnly unit="USDC" aria-label="Live current reference" />}
 
           <div className="t-hr" />
-          <details className="t-details" open={advancedOpen} onToggle={event => setAdvancedOpen(event.currentTarget.open)}>
-            <summary><span className="t-hint">[a]</span> advanced controls <span className="d">· coming later</span></summary>
-            <p className="t-note">Take profit, stop loss and trading costs are kept for a future update. They do not affect the current P&amp;L.</p>
-            <div className="t-grid t-pair t-disabled">
-              <Fld disabled label="take profit" name="target" value={inputs.target} onChange={update} unit="USDC" />
-              <Fld disabled label="stop loss" name="stop" value={inputs.stop} onChange={update} unit="USDC" />
-              <Fld disabled label="maint. margin" name="maintenance" value={inputs.maintenance} onChange={update} unit="%" />
-              <Fld disabled label="opening fee" name="openFee" value={inputs.openFee} onChange={update} unit="%" />
-              <Fld disabled label="closing fee" name="closeFee" value={inputs.closeFee} onChange={update} unit="%" />
-              <Fld disabled label="exit slippage" name="slippage" value={inputs.slippage} onChange={update} unit="%" />
-              <Fld disabled label="funding / interval" name="fundingRate" value={inputs.fundingRate} onChange={update} unit="%" />
-              <Fld disabled label="funding intervals" name="fundingIntervals" value={inputs.fundingIntervals} onChange={update} />
-            </div>
-          </details>
+          <p className="t-note">Take profit, stop loss, fees, funding and slippage are not modelled yet.</p>
         </Panel>
 
         <Panel id="panel-2" className="result-panel" title={<h2 id="result-title"><K>2</K> Result</h2>} infoLabel="Result"
-          info={<>Shows what the trade in <b className="k">[1]</b> would do: profit or loss at your scenario price, the estimated liquidation price, and the margin and position size behind them. The price map puts entry, the current price, your scenario and liquidation on one scale. Use the arrow keys to move the scenario. Liquidation is an estimate that assumes isolated margin and 0.5% maintenance margin; exchange rules can differ.</>} aside={<span className="d">live estimate</span>}
+          info={<>Shows what the trade in <b className="k">[1]</b> would do: profit or loss at your scenario price, the estimated liquidation price, and the margin and position size behind them. The price map puts entry, the current price, your scenario and liquidation on one scale. Use the arrow keys to move the scenario. Liquidation is an estimate that assumes isolated margin and 0.5% maintenance margin; exchange rules can differ.</>} aside={<span className={stale ? 'y' : 'd'} role={stale ? 'status' : undefined}>{stale ? 'last valid result' : 'live estimate'}</span>}
           right={<span>{inputs.symbol || 'ASSET'}-{pairQuote} · {sideLabel} {leverageLabel}</span>} aria-labelledby="result-title">
           {!shown ? <div className="t-empty" role="status">
             <div className="w">{waitingForQuote ? 'Waiting for a market quote' : 'Fix the setup to see the result'}</div>
             <p className="d">{waitingForQuote ? (livePrice.error || 'The calculator will update when a price arrives. You can also switch both price fields to manual.') : `Fix ${fixFields} in the trade setup. Margin, leverage, entry and current price are all needed.`}</p>
             {waitingForQuote && <button type="button" className="t-btn" onClick={() => setInputs(previous => ({ ...previous, entryMode: 'manual', priceMode: 'manual' }))}>use manual prices</button>}
           </div> : <>
-            {stale && <p className="t-note y" role="status">Showing your last valid result, dimmed. Fix {fixFields} to update it.</p>}
             <div className={stale ? 't-stale' : undefined}>
             <div className="t-row t-hero">
               <div>
-                <div className="d">P&amp;L at scenario price</div>
+                <div className="d">P&amp;L at scenario price <span className="w num">{plainPrice(scenarioValue)}</span></div>
                 {scenarioResult
                   ? <div className={`t-big num ${scenarioIsLiquidated ? 'r' : tone(scenarioResult.gross)}`}>{scenarioIsLiquidated ? 'liquidated' : <>{signed(scenarioResult.gross)}<span className="t-big-unit"> USDC</span></>}</div>
                   : <div className="t-mid d">enter a scenario price</div>}
@@ -433,20 +475,21 @@ function App() {
               <div className="t-hero-r">
                 <div className="d">Estimated Liquidation Price</div>
                 <div className="t-liq num r">{price(shown.liquidation)}</div>
-                <div className="d">{shown.thresholdReached ? 'current price reached level' : `${percent(shown.distancePercent)} from current`}</div>
+                <div className="d">{shown.thresholdReached ? 'current price reached level' : `${percent(shown.distancePercent)} from current · estimate on ${needsLivePrice ? 'spot price' : 'your prices'}`}</div>
               </div>
             </div>
 
             <div className="t-hr" />
             <div className="t-row">
-              <label className="d" htmlFor="field-scenario">scenario price <span className="t-hint">[←][→] ±1% of entry · [0] follow current</span></label>
+              <label className="d" htmlFor="field-scenario">scenario price <span className="t-hint" aria-hidden="true"><span className="k">[←][→]</span> ±1% of entry · <span className="k">[0]</span> follow current</span></label>
               <span className="d num">{scenarioMove === null ? '—' : `${signedPercent(scenarioMove)} vs entry · ${signedPercent(scenarioVsCurrent)} vs current`}</span>
             </div>
             <Fld name="scenario" value={scenario === null ? editablePrice(shown.mark) : scenario} onChange={(_, value) => setClosingPrice(value)} unit="USDC" min="0" error={scenario !== null && !scenarioResult ? 'Enter a price above zero' : undefined} />
-            <input type="range" className={`t-range ${scenarioResult ? '' : 't-idle'}`} aria-label="Scenario price slider" min={sliderMin} max={sliderMax} step={(sliderMax - sliderMin) / 1000 || 0.0001} value={sliderValue} onChange={event => setClosingPrice(editablePrice(Number(event.target.value)))} />
+            <input type="range" className={`t-range ${scenarioResult ? '' : 't-idle'}`} aria-label="Scenario price slider" min={sliderMin} max={sliderMax} step={(sliderMax - sliderMin) / 1000 || 0.0001} value={sliderValue} style={{ '--range-fill': sliderFill }} onChange={event => setClosingPrice(editablePrice(Number(event.target.value)))} />
             <div className="t-row t-row-flush d num"><span>{plainPrice(sliderMin)}</span><span>{plainPrice(sliderMax)}</span></div>
             <Opts label="Scenario move from entry" className="t-chips-pct" value={scenarioMove === null ? null : SCENARIO_MOVES.find(move => Math.abs(move - scenarioMove) < 0.01)} onChange={move => setClosingPrice(editablePrice(shown.entry * (1 + move / 100)))}
               options={SCENARIO_MOVES.map(move => ({ value: move, label: `${move > 0 ? '+' : move < 0 ? '−' : ''}${Math.abs(move)}%`, className: 'num' }))} />
+            {seeded && <p className="t-note">Starting scenario: 5% against your {sideLabel}. Press <span className="k">[0]</span> to follow the current price.</p>}
 
             <div className="t-stats t-cols-3">
               <div className="t-stat"><div className="t">margin you put in</div><div className="v num">{money(shown.margin)}</div><div className="s">committed funds</div></div>
@@ -459,10 +502,12 @@ function App() {
             <PriceMap trade={shown} scenarioPrice={scenarioResult?.price} />
             {warnings.length > 0 && <div role="status">{warnings.map(warning => <p key={warning} className="t-note"><span className="y">!</span> {warning}</p>)}</div>}
             <div className="t-row t-row-end">
-              <span className="t-note">{needsLivePrice ? 'Spot last trade is a reference; check the perp mark on your exchange.' : 'Liquidation is an estimate; check your exchange.'}</span>
+              {planDead ? <span className="t-note r">This plan is liquidated at the scenario price. Lower the leverage before you practise it.</span>
+                : <span className="t-note">{needsLivePrice ? 'Spot last trade is a reference; check the perp mark on your exchange.' : 'Liquidation is an estimate; check your exchange.'}</span>}
               <span className="t-actions">
-                <a className="t-btn" href={paperHref}><span>[P]</span> make a paper call</a>
-                <button type="button" className="t-btn" onClick={share}><span>[c]</span> {copied ? 'link copied' : 'copy trade link'}</button>
+                {planDead ? <button type="button" className="t-btn" disabled><span className="k">[p]</span> make a paper call</button>
+                  : <a className="t-btn" href={paperHref}><span className="k">[p]</span> make a paper call</a>}
+                <button type="button" className="t-btn" onClick={share}><span className="k">[c]</span> {copied ? 'link copied' : 'copy trade link'}</button>
               </span>
             </div>
             </div>
@@ -470,16 +515,11 @@ function App() {
         </Panel>
       </div>
 
-      <CandleChart asset={inputs.symbol} source={inputs.priceSource} onSourceChange={value => update('priceSource', value)} liquidation={shown?.liquidation} />
-
-      <MoveNote key={`move-${inputs.symbol}`} asset={inputs.symbol} />
-      <PerpMarkets key={`perps-${inputs.symbol}`} asset={inputs.symbol} side={inputs.side} />
-
       {trade && <>
-        <Panel id="panel-6" infoLabel="Leverage comparison" info={<>Repeats the same trade at other leverage levels, with each one’s liquidation price and result at your scenario. Select a row to use that leverage.</>} title={<h2><K>6</K> Leverage comparison</h2>}>
+        <Panel id="panel-3" infoLabel="Leverage comparison" info={<>Repeats the same trade at other leverage levels, with each one’s liquidation price and result at your scenario. Select a row to use that leverage.</>} title={<h2><K>3</K> Leverage comparison</h2>}>
           <p className="d t-lead">The same margin and scenario price at other leverage levels. Select a row to use it.</p>
           <div className="t-scroll"><table className="t-table num">
-            <thead><tr><th className="l t-cur-col" aria-hidden="true" /><th className="l">leverage</th><th>position</th><th>liquidation</th><th>room from current</th><th>P&amp;L @ scenario</th><th>return</th></tr></thead>
+            <thead><tr><th className="l t-cur-col" aria-hidden="true" /><th className="l">leverage</th><th>position</th><th>liquidation</th><th>distance to liq.</th><th>P&amp;L @ scenario</th><th>return on margin</th></tr></thead>
             <tbody>{comparisons.map(row => {
               const outcome = row.atPrice(scenarioValue);
               const liquidated = row.thresholdReached || (outcome && (row.direction === 1 ? scenarioValue <= row.liquidation : scenarioValue >= row.liquidation));
@@ -499,7 +539,7 @@ function App() {
       </>}
 
       <div className="t-grid t-g2">
-        {trade && <Panel id="panel-7" title={<h2><K>7</K> Target a liquidation price</h2>} infoLabel="Target a liquidation price" info={<>Work backwards: enter the price where you would accept being liquidated and this estimates the highest leverage that keeps liquidation at or beyond it. Round down, since exchange rules and fees can move the real level.</>}>
+        {trade && <Panel id="panel-4" title={<h2><K>4</K> Target a liquidation price</h2>} infoLabel="Target a liquidation price" info={<>Work backwards: enter the price where you would accept being liquidated and this estimates the highest leverage that keeps liquidation at or beyond it. Round down, since exchange rules and fees can move the real level.</>}>
           <p className="d t-lead">Find the leverage that puts the estimated liquidation at your chosen price.</p>
           <div className="t-grid t-pair">
             <Fld label="desired liquidation" name="desiredLiquidation" value={inputs.desiredLiquidation} onChange={update} unit="USDC" error={errors.desiredLiquidation} min="0" />
@@ -510,7 +550,7 @@ function App() {
             </div>
           </div>
         </Panel>}
-        <Panel id="panel-8" title={<h2><K>8</K> How it works</h2>} infoLabel="How it works" info={<>The formulas behind every number on this page, with links to exchange references. Trading fees and funding are left out of P&amp;L.</>}>
+        <Panel id="panel-5" title={<h2><K>5</K> How it works</h2>} infoLabel="How it works" info={<>The formulas behind every number on this page, with links to exchange references. Trading fees and funding are left out of P&amp;L.</>}>
           <div className="t-formulas">
             <div><span className="w">position</span> = margin × leverage · <span className="w">qty</span> = position ÷ entry</div>
             <div><span className="w">p&amp;l</span> = direction × (scenario − entry) × qty <span className="d">· costs excluded</span></div>
@@ -519,8 +559,19 @@ function App() {
           </div>
         </Panel>
       </div>
+      <details className="t-details t-market" open={marketOpen} onToggle={event => setMarketOpen(event.currentTarget.open)}>
+        <summary>market context <span className="d">· chart, news, funding</span></summary>
+        <CandleChart asset={inputs.symbol} source={inputs.priceSource} onSourceChange={value => update('priceSource', value)} liquidation={shown?.liquidation} />
+        <MoveNote key={`move-${inputs.symbol}`} asset={inputs.symbol} />
+        <PerpMarkets key={`perps-${inputs.symbol}`} asset={inputs.symbol} side={inputs.side} />
+      </details>
       </>}
     </main>
+
+    {view === 'risk-calc' && shown && !resultVisible && <button type="button" className="t-mobile-bar" onClick={() => document.getElementById('panel-2')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+      <span><span className="d">P&amp;L</span> <span className={scenarioIsLiquidated ? 'r' : tone(scenarioResult?.gross)}>{scenarioIsLiquidated ? 'liquidated' : signedMoney(scenarioResult?.gross)}</span></span>
+      <span><span className="d">liq</span> <span className="r">{price(shown.liquidation)}</span></span>
+    </button>}
 
     {helpOpen && <div className="t-help" onClick={() => setHelpOpen(false)}>
       <div className="t-panel" ref={helpRef} role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Tab') { event.preventDefault(); helpRef.current?.querySelector('button')?.focus(); } }}>
@@ -533,7 +584,7 @@ function App() {
           <div><span className="k">c</span> copy trade link</div><div><span className="k">o</span> open full chart</div>
           <div><span className="k">v</span> tradingview / candles</div><div><span className="k">Esc</span> close help</div>
           <div><span className="k">j / k</span> move funding row</div><div><span className="k">A</span> all contracts</div>
-          <div><span className="k">a</span> advanced controls</div><div><span className="k">1–8</span> jump to panel</div>
+          <div><span className="k">p</span> practise this plan</div><div><span className="k">1–8</span> jump to panel</div>
           <div><span className="k">w</span> wallet</div><div><span className="k">T</span> theme</div>
           <div><span className="k">paper:</span> Enter arena · u/d call</div><div><span className="k">paper:</span> m market · x close</div>
           <div><span className="k">?</span> this help</div>

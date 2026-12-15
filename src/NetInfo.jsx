@@ -25,10 +25,9 @@ export function useNetwork() {
 }
 
 export default function NetInfo({ name }) {
-  const { slot, latency, error } = useNetwork();
+  const { latency, error } = useNetwork();
   return <div className="t-net">
     <div><span className={`t-sq${error ? ' is-down' : ''}`} aria-hidden="true" /><span className="w">{name}</span></div>
     <div>{error ? <span className="r">rpc unreachable</span> : <><span className={latency > 800 ? 'y' : 'w'}>{latency == null ? '—' : `${latency}ms`}</span> latency</>}</div>
-    <div className="num"><span className="w">{slot == null ? '—' : slot.toLocaleString('en-US')}</span> slot</div>
   </div>;
 }

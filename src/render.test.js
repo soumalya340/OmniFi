@@ -45,7 +45,7 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.match(html, /open full chart/);
     assert.ok(html.indexOf('Trade setup') < html.indexOf('Market chart'));
     assert.ok(html.indexOf('Result') < html.indexOf('Market chart'));
-    assert.match(html, /coming later/i);
+    assert.match(html, /not modelled yet/);
     assert.match(html, /Increase leverage/);
     assert.doesNotMatch(html, /Leverage presets/);
     assert.match(html, /href="#strategies\/SOL\?side=short&amp;lev=10&amp;margin=490"/);
@@ -85,7 +85,7 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.doesNotMatch(result, /LP management|href="#lp"/);
     globalThis.location.hash = '#strategies/SOL?side=short&lev=10&margin=490';
     const handoff = renderApp().replaceAll('<!-- -->', '');
-    assert.match(handoff, /From your Risk Calc plan: short 10× on SOL/);
+    assert.match(handoff, /Carried from Risk Calc: short 10× on SOL/);
     assert.match(handoff, /paper-call-button down is-planned/);
     assert.match(handoff, /id="paper-margin"[^>]*value="490"/);
     globalThis.location.hash = '#watchlist';
@@ -104,9 +104,9 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     saved = { entry: '58', mark: '60', entryMode: 'manual', priceMode: 'manual' };
     globalThis.location.search = '?scenario=62';
     const linkedPrice = renderApp();
-    assert.match(linkedPrice, /id="field-mark"[^>]*value="62"/);
-    assert.match(linkedPrice, /id="field-scenario"[^>]*value="62"/);
-    assert.match(linkedPrice, /aria-label="Scenario price slider"[^>]*value="62"/);
+    assert.match(linkedPrice, /id="field-mark"[^>]*value="62(\.00)?"/);
+    assert.match(linkedPrice, /id="field-scenario"[^>]*value="62(\.00)?"/);
+    assert.match(linkedPrice, /aria-label="Scenario price slider"[^>]*value="62(\.00)?"/);
     globalThis.location.search = '';
     saved = {};
     assert.match(renderApp(), /Waiting for a market quote/);
