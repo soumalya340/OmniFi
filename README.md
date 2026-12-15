@@ -8,10 +8,10 @@ Use the terminal navigation at the top to switch views. Risk Calc opens by defau
 
 ### Set up a position
 
-1. Enter an asset symbol such as `SOL`, choose **Long** or **Short**, and enter the USDC margin you want to commit.
+1. Pick a pair from the dropdown in the **Go** panel (SOL-USD, HYPE-USD, ZEC-USD, BTC-USD, ETH-USD or SUI-USD), choose **Long** or **Short**, and enter the USDC margin you want to commit.
 2. Enter whole-number leverage or use **−** and **+** to adjust it one step at a time.
 3. Set **Entry** and **Current / test price** independently. Use a manual entry and live current price to follow an existing position. Use two manual prices to reproduce a scenario. If both fields are live, they follow the same quote.
-4. For live prices, select Binance or Coinbase. The exchange must list the asset against USDC. The TradingView chart follows the selected asset and exchange and can open in a separate tab.
+4. For live prices, select Binance (the asset's USDC market) or Coinbase (its USD market). The TradingView chart follows the selected asset and exchange and can open in a separate tab.
 
 ### Explore the outcome
 

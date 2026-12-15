@@ -1,7 +1,11 @@
 export const PRICE_SOURCES = {
   binance: { name: 'Binance Spot', quote: 'USDC' },
-  coinbase: { name: 'Coinbase Exchange', quote: 'USDC' },
+  // Coinbase merged its USDC books into USD, so its markets are ASSET-USD.
+  coinbase: { name: 'Coinbase Exchange', quote: 'USD' },
 };
+
+// The pairs Risk Calc offers. Each has a Binance USDC and a Coinbase USD market.
+export const RISK_ASSETS = ['SOL', 'HYPE', 'ZEC', 'BTC', 'ETH', 'SUI'];
 
 export function normalizeAsset(value) {
   return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -18,7 +22,7 @@ export function feedConfig(source, asset) {
       subscribe: null,
     };
   }
-  const pair = `${symbol}-USDC`;
+  const pair = `${symbol}-USD`;
   return {
     source, pair,
     url: 'wss://ws-feed.exchange.coinbase.com',

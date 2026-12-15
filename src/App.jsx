@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { calculateTrade, compareLeverages, DEFAULTS, MAX_LEVERAGE, normalizeLeverageInput, withBasicScenario } from './calculations.js';
-import { PRICE_SOURCES, normalizeAsset, resolveTradePrices } from './priceFeed.js';
+import { PRICE_SOURCES, RISK_ASSETS, normalizeAsset, resolveTradePrices } from './priceFeed.js';
 import { useLivePrice } from './useLivePrice.js';
 import { tradingViewChartUrl, tradingViewSymbol } from './tradingView.js';
 import CandleChart from './CandleChart.jsx';
@@ -49,7 +49,8 @@ function readInitial() {
     delete fromUrl.scenario;
     const merged = { ...DEFAULTS, ...saved, ...fromUrl };
     merged.side = merged.side === 'long' ? 'long' : 'short';
-    merged.symbol = normalizeAsset(merged.symbol || 'SOL') || 'SOL';
+    // Only the listed pairs are offered; anything else saved or linked falls back to SOL.
+    merged.symbol = RISK_ASSETS.includes(normalizeAsset(merged.symbol)) ? normalizeAsset(merged.symbol) : 'SOL';
     merged.priceMode = merged.priceMode === 'manual' ? 'manual' : 'live';
     merged.entryMode = merged.entryMode === 'live' ? 'live' : 'manual';
     merged.priceSource = PRICE_SOURCES[merged.priceSource] ? merged.priceSource : 'binance';
@@ -231,7 +232,7 @@ function App() {
       if (routes[key]) { location.hash = routes[key]; return; }
       if (view !== 'risk-calc') return;
       if (key === 'w') document.querySelector('.wallet-btn')?.click();
-      if (key === '/') { event.preventDefault(); document.getElementById('field-symbol')?.select(); }
+      if (key === '/') { event.preventDefault(); document.getElementById('field-symbol')?.focus(); }
       if (key === 'l') update('side', 'long');
       if (key === 's') update('side', 'short');
       if (key === 'c') share();
@@ -273,7 +274,17 @@ function App() {
             : <><span className="d">not connected ·</span> <button type="button" className="t-link" onClick={() => document.querySelector('.wallet-btn')?.click()}>connect a Solana wallet</button></>}</div>
           <div><span className="k">Status</span>&nbsp;&nbsp; Ready. <span className="d">Planning tool, estimates only, no orders placed.</span></div>
         </Panel>
-        <Panel title={<h2><K>g</K> Go</h2>} infoLabel="Go" info={<>Shortcuts: <b className="k">[P]</b> opens Paper trade to practise this idea, <b className="k">[c]</b> copies a link that reopens this exact setup, and <b className="k">[o]</b> opens the full TradingView chart in a new tab.</>}>
+        <Panel title={<h2><K>g</K> Go</h2>} infoLabel="Go" info={<>Pick the pair to plan (<b className="k">[/]</b> jumps here); the chart, live price and every panel follow it. Shortcuts: <b className="k">[P]</b> opens Paper trade to practise this idea, <b className="k">[c]</b> copies a link that reopens this exact setup, and <b className="k">[o]</b> opens the full TradingView chart in a new tab.</>}>
+          <div className="t-go-pair">
+            <div className="t-fldwrap">
+              <label className="t-lbl" htmlFor="field-symbol">pair <span className="d">[/]</span></label>
+              <div className="t-fld t-fld-select">
+                <select id="field-symbol" name="symbol" className="t-pair-select" value={inputs.symbol} onChange={event => update('symbol', event.target.value)}>
+                  {RISK_ASSETS.map(asset => <option key={asset} value={asset}>{`${asset}-USD`}</option>)}
+                </select>
+              </div>
+            </div>
+          </div>
           <div className="t-go">
             <a href="#strategies"><K>P</K> make a paper call ↗</a>
             <button type="button" className="t-link" onClick={share}><K>c</K> {copied ? 'link copied' : 'copy trade link'}</button>
@@ -286,7 +297,7 @@ function App() {
 
       <div className="t-grid t-g-setup">
         <Panel id="panel-2" title={<h2 id="ticket-title"><K>2</K> Trade setup</h2>} aria-labelledby="ticket-title" infoLabel="Trade setup"
-          info={<>Describe the trade: asset, long or short, margin, leverage, entry and current price. Prices follow the live exchange quote unless you switch them to manual. Nothing here places an order; every panel below recalculates from these inputs.</>}>
+          info={<>Describe the trade for the pair chosen in Go: long or short, margin, leverage, entry and current price. Prices follow the live exchange quote unless you switch them to manual. Nothing here places an order; every panel below recalculates from these inputs.</>}>
           <div className="t-row t-row-top">
             <span className="k">side</span>
             <Opts label="Position direction" value={inputs.side} onChange={value => update('side', value)} options={[
@@ -295,7 +306,6 @@ function App() {
             ]} />
           </div>
           <div className="t-grid t-pair">
-            <Fld label={<>asset <span className="d">[/]</span></>} name="symbol" type="text" value={inputs.symbol} maxLength={10} unit="/ USDC" onChange={(_, value) => update('symbol', normalizeAsset(value))} />
             <Fld label="margin" name="margin" value={inputs.margin} onChange={update} unit="USDC" error={errors.margin} min="0" />
           </div>
           <div className="t-row t-row-lev">
@@ -410,8 +420,8 @@ function App() {
         </Panel>
       </div>
 
-      <MoveNote key={inputs.symbol} asset={inputs.symbol} />
-      <PerpMarkets key={inputs.symbol} asset={inputs.symbol} side={inputs.side} />
+      <MoveNote key={`move-${inputs.symbol}`} asset={inputs.symbol} />
+      <PerpMarkets key={`perps-${inputs.symbol}`} asset={inputs.symbol} side={inputs.side} />
 
       {trade && <>
         <Panel id="panel-6" infoLabel="margin and leverage views" info={<><b className="w">your margin</b> shows what the scenario price does to the money you put in. <b className="w">Leverage comparison</b> repeats the same trade at other leverage levels, with each one’s liquidation price and result at your scenario; click a row to use that leverage.</>} title={<h2><K>6</K> <Opts label="Analysis views" value={activeTab} onChange={setActiveTab} options={[{ value: 'overview', label: 'your margin' }, { value: 'comparison', label: 'Leverage comparison' }]} /></h2>}>
@@ -476,7 +486,7 @@ function App() {
         <div className="t-help-grid">
           <div><span className="k">R P L W</span> switch page</div><div><span className="k">l / s</span> long / short</div>
           <div><span className="k">+ / −</span> leverage</div><div><span className="k">← / →</span> scenario ±1%</div>
-          <div><span className="k">0</span> reset scenario</div><div><span className="k">/</span> focus asset</div>
+          <div><span className="k">0</span> reset scenario</div><div><span className="k">/</span> change pair</div>
           <div><span className="k">c</span> copy trade link</div><div><span className="k">o</span> open full chart</div>
           <div><span className="k">v</span> tradingview / candles</div><div><span className="k">Esc</span> close help</div>
           <div><span className="k">j / k</span> move funding row</div><div><span className="k">A</span> all contracts</div>

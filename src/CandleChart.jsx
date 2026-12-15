@@ -15,7 +15,7 @@ const typing = target => /INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.
 
 export function chartUrl(source, asset, frame) {
   const base = normalizeAsset(asset);
-  if (source === 'coinbase') return `https://api.exchange.coinbase.com/products/${base}-USDC/candles?granularity=${COINBASE[frame][0]}`;
+  if (source === 'coinbase') return `https://api.exchange.coinbase.com/products/${base}-USD/candles?granularity=${COINBASE[frame][0]}`;
   return `https://data-api.binance.vision/api/v3/klines?symbol=${base}USDC&interval=${BINANCE[frame]}&limit=150`;
 }
 

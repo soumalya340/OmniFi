@@ -37,6 +37,8 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.match(html, /Scenario price slider/);
     assert.match(html, /Market chart/);
     assert.match(html, /BINANCE%3ASOLUSDC/);
+    for (const pair of ['SOL', 'HYPE', 'ZEC', 'BTC', 'ETH', 'SUI']) assert.match(html, new RegExp(`<option value="${pair}"[^>]*>${pair}-USD</option>`));
+    assert.match(html, /<select id="field-symbol"/);
     assert.match(html, /open full chart/);
     assert.match(html, /chart by TradingView/);
     assert.ok(html.indexOf('Market chart') < html.indexOf('Trade setup'));

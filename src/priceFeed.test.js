@@ -8,7 +8,7 @@ test('builds public Binance and Coinbase feeds for an asset', () => {
   assert.equal(binance.url, 'wss://data-stream.binance.vision/ws/solusdc@ticker');
   const coinbase = feedConfig('coinbase', 'SOL');
   assert.equal(coinbase.url, 'wss://ws-feed.exchange.coinbase.com');
-  assert.deepEqual(coinbase.subscribe, { type: 'subscribe', product_ids: ['SOL-USDC'], channels: ['ticker', 'heartbeat'] });
+  assert.deepEqual(coinbase.subscribe, { type: 'subscribe', product_ids: ['SOL-USD'], channels: ['ticker', 'heartbeat'] });
   assert.equal(feedConfig('binance', 'X'), null);
 });
 
@@ -18,10 +18,10 @@ test('accepts only valid ticker prices for the selected market', () => {
   assert.equal(parsePriceMessage(binance, JSON.stringify({ e: '24hrTicker', s: 'ETHUSDC', c: '43210.50' })), null);
   assert.equal(parsePriceMessage(binance, '{broken'), null);
   const coinbase = feedConfig('coinbase', 'BTC');
-  const quote = parsePriceMessage(coinbase, JSON.stringify({ type: 'ticker', product_id: 'BTC-USDC', price: '43210.50', sequence: 42, time: '2026-12-04T04:20:00Z' }));
+  const quote = parsePriceMessage(coinbase, JSON.stringify({ type: 'ticker', product_id: 'BTC-USD', price: '43210.50', sequence: 42, time: '2026-12-04T04:20:00Z' }));
   assert.equal(quote.price, 43210.5);
   assert.equal(quote.sequence, 42);
-  assert.equal(parsePriceMessage(coinbase, JSON.stringify({ type: 'heartbeat', product_id: 'BTC-USDC' })), null);
+  assert.equal(parsePriceMessage(coinbase, JSON.stringify({ type: 'heartbeat', product_id: 'BTC-USD' })), null);
   assert.deepEqual(parsePriceMessage(coinbase, JSON.stringify({ type: 'error', message: 'Unknown product' })), { error: 'Unknown product' });
 });
 
