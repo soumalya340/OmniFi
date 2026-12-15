@@ -33,6 +33,7 @@ export function parsePool(item, dexNames, network) {
     address,
     name: a.name ?? a.pool_name ?? 'Unknown pool',
     dex: dexNames.get(item.relationships?.dex?.data?.id) ?? item.relationships?.dex?.data?.id ?? null,
+    dexId: item.relationships?.dex?.data?.id ?? null,
     tvl: number(a.reserve_in_usd),
     volume: { h1: number(a.volume_usd?.h1), h6: number(a.volume_usd?.h6), h24: number(a.volume_usd?.h24) },
     trades24h: txns ? (txns.buys ?? 0) + (txns.sells ?? 0) : null,
@@ -44,6 +45,34 @@ export function parsePool(item, dexNames, network) {
 }
 
 const cache = new Map();
+
+// Fee details from the protocol's own API, for pools GeckoTerminal reports without a fee tier.
+// fee is the swap fee in percent; lpShare is the part of it paid to LPs after the protocol's cut.
+export const PROTOCOL_FEES = {
+  orca: {
+    label: 'Orca API',
+    url: address => `https://api.orca.so/v2/solana/pools/${encodeURIComponent(address)}`,
+    // feeRate is in hundredths of a basis point (400 = 0.04%); protocolFeeRate in basis points of the fee.
+    read: body => body?.data?.feeRate > 0 ? { fee: body.data.feeRate / 10_000, lpShare: 1 - (body.data.protocolFeeRate ?? 0) / 10_000 } : null,
+  },
+  'raydium-clmm': {
+    label: 'Raydium API',
+    url: address => `https://api-v3.raydium.io/pools/info/ids?ids=${encodeURIComponent(address)}`,
+    // feeRate is a fraction (0.0004 = 0.04%); protocol and fund rates are millionths of the fee.
+    read: body => { const pool = body?.data?.[0]; return pool?.feeRate > 0 ? { fee: pool.feeRate * 100, lpShare: 1 - ((pool.config?.protocolFeeRate ?? 0) + (pool.config?.fundFeeRate ?? 0)) / 1_000_000 } : null; },
+  },
+};
+
+async function protocolFee(pool, fetchImpl) {
+  const source = pool.network === 'solana' && PROTOCOL_FEES[pool.dexId];
+  if (!source) return null;
+  try {
+    const response = await fetchImpl(source.url(pool.address), { headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(6000) });
+    if (!response.ok) { await response.body?.cancel(); return null; }
+    const found = source.read(await response.json());
+    return found && found.lpShare > 0 && found.lpShare <= 1 ? { ...found, feeSource: source.label } : null;
+  } catch { return null; }
+}
 
 export async function watchlistResponse(url, env = process.env, fetchImpl = fetch) {
   const requested = parsePoolList(new URL(url, 'http://localhost').searchParams.get('pools'));
@@ -69,6 +98,9 @@ export async function watchlistResponse(url, env = process.env, fetchImpl = fetc
     for (const { network, address } of requested) {
       const pool = found.get(`${network}:${address.toLowerCase()}`);
       if (!pool) { pools.push({ network, address, missing: true }); continue; }
+      pool.feeSource = pool.fee != null ? 'GeckoTerminal' : null;
+      const official = await protocolFee(pool, fetchImpl);
+      if (official) Object.assign(pool, { fee: pool.fee ?? official.fee, lpShare: official.lpShare, feeSource: pool.fee != null ? pool.feeSource : official.feeSource });
       // Daily volume for the last 7 days; a failure here leaves the snapshot usable.
       try {
         const history = await onchain(`/networks/${network}/pools/${encodeURIComponent(pool.address)}/ohlcv/day`, { limit: 7, currency: 'usd' }, env, fetchImpl);

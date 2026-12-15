@@ -65,11 +65,11 @@ Open **Paper trade** from the navigation or Risk Calc's **Make a paper call** li
 
 1. **Pick an asset and duration.** The lobby shows six Hyperliquid perpetual markets. Choose a 5 or 15 minute call.
 2. **Make a call.** Set margin, leverage, stop loss and take profit, then choose up or down. The starting virtual balance is $10,000 and calls reserve margin until settled.
-3. **Review calls.** Open calls settle at the first fresh sampled mark quote after the timer, or sooner when a sampled quote reaches the stop loss or take profit. You can close a call early. Positive P&L has a 10% paper fee; losses do not. Balances and calls are stored in this browser's local storage.
+3. **Review calls.** Open calls settle at the first fresh sampled mark quote after the timer, or sooner when a sampled quote reaches the stop loss or take profit. You can close a call early. The **History** tab lists completed trades with entry, exit, outcome and net P&L. Positive P&L has a 10% paper fee; losses do not. Balances and calls are stored on this device, with wallet sync when available.
 
 Prices refresh about every 15 seconds. Fast price moves between samples can be missed, and an expired call waits for a fresh quote if the feed is unavailable. Each asset opens with a TradingView chart of its Binance USDT spot market; the chart can be switched to Hyperliquid trade candles. Calls use Hyperliquid mark quotes, so chart and settlement prices can differ. This is a virtual exercise with no exchange execution. **Strategy automation is coming soon.**
 
-`#strategies` opens the asset lobby; `#strategies/SOL` opens the SOL arena.
+`#strategies` opens the asset lobby; `#strategies/history` opens trade history; `#strategies/SOL` opens the SOL arena.
 
 ## Watchlist
 

@@ -60,7 +60,7 @@ test('the response keeps the requested order, flags missing pools and survives a
   assert.equal(body.pools[0].history, null);
   assert.deepEqual(body.pools[1].history.map(day => day.volume), [76470326, 21620443]);
   assert.ok(calls.some(url => url.includes(`/networks/solana/pools/multi/${SOL},${missing}`)));
-  assert.ok(calls.every(url => url.startsWith('https://api.geckoterminal.com/api/v2/')));
+  assert.ok(calls.filter(url => !url.startsWith('https://api.orca.so/')).every(url => url.startsWith('https://api.geckoterminal.com/api/v2/')));
 });
 
 test('a bad pool list is rejected before any request', async () => {
@@ -84,4 +84,20 @@ test('Near pool ids with colons and dots are encoded in requests and kept in the
   assert.ok(!body.pools[0].missing);
   assert.ok(calls[0].includes(`/pools/multi/${encodeURIComponent(NEAR)}`));
   assert.ok(calls[1].includes(`/pools/${encodeURIComponent(NEAR)}/ohlcv/day`));
+});
+
+test('Orca and Raydium pools without a GeckoTerminal fee get it from the protocol API, minus the protocol cut', async () => {
+  const RAY = '3ucNos4NbumPLZNWztqGHNFFgkHeRMBQAVemeeomsUxv';
+  const fetchImpl = async url => {
+    const u = new URL(url);
+    if (u.host === 'api.orca.so') return Response.json({ data: { feeRate: 400, protocolFeeRate: 1300 } });
+    if (u.host === 'api-v3.raydium.io') return Response.json({ data: [{ feeRate: 0.0004, config: { protocolFeeRate: 120000, fundFeeRate: 40000 } }] });
+    if (u.pathname.includes('/ohlcv/')) return Response.json({ data: { attributes: { ohlcv_list: [] } } });
+    const item = (address, dex) => ({ ...poolItem('solana', address, { pool_fee_percentage: null }), relationships: { dex: { data: { id: dex } } } });
+    return Response.json({ data: [item(SOL, 'orca'), item(RAY, 'raydium-clmm')], included: [] });
+  };
+  const body = await (await watchlistResponse(`/api/watchlist?pools=solana:${SOL},solana:${RAY}`, {}, fetchImpl)).json();
+  const [orca, ray] = body.pools;
+  assert.equal(orca.fee, 0.04); assert.equal(orca.feeSource, 'Orca API'); assert.ok(Math.abs(orca.lpShare - 0.87) < 1e-12);
+  assert.ok(Math.abs(ray.fee - 0.04) < 1e-12); assert.equal(ray.feeSource, 'Raydium API'); assert.ok(Math.abs(ray.lpShare - 0.84) < 1e-12);
 });

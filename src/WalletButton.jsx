@@ -10,7 +10,6 @@ export function shortAddress(address) {
 export default function WalletButton() {
   const { wallets, wallet, publicKey, connected, connecting, select, connect, disconnect } = useWallet();
   const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(null);
   const rootRef = useRef(null);
   const address = publicKey?.toBase58();
 
@@ -23,20 +22,13 @@ export default function WalletButton() {
     return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open]);
 
-  // select() is async state: connect once the chosen adapter is active.
-  useEffect(() => {
-    if (pending && wallet?.adapter.name === pending && !connected && !connecting) {
-      setPending(null);
-      connect().catch(() => {});
-    }
-  }, [pending, wallet, connected, connecting, connect]);
-
   const detected = wallets.filter(w => w.readyState === WalletReadyState.Installed || w.readyState === WalletReadyState.Loadable);
 
   function choose(name) {
     setOpen(false);
-    if (wallet?.adapter.name === name) connect().catch(() => {});
-    else { setPending(name); select(name); }
+    if (wallet?.adapter.name === name) {
+      if (!connected && !connecting) connect().catch(() => {});
+    } else select(name);
   }
 
   return <div className="wallet" ref={rootRef}>

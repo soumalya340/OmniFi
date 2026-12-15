@@ -2,6 +2,12 @@ export const PAPER_START_BALANCE = 10_000;
 export const PAPER_FEE_RATE = 0.10;
 export const PAPER_STORAGE_KEY = 'omnifi-paper-calls-v1';
 
+export function paperStats(calls) {
+  const settled = calls.filter(call => call.status === 'settled' && Number.isFinite(call.pnl));
+  return { wins: settled.filter(call => call.pnl > 0).length, losses: settled.filter(call => call.pnl < 0).length,
+    draws: settled.filter(call => call.pnl === 0).length, netPnl: settled.reduce((sum, call) => sum + call.pnl, 0) };
+}
+
 export function freshQuote(quote, now = Date.now()) {
   return Number.isFinite(quote?.price) && quote.price > 0 && Number.isFinite(quote.receivedAt)
     && now >= quote.receivedAt && now - quote.receivedAt < 60_000;
@@ -27,7 +33,7 @@ export function openPaperCall(state, settings, quote, now = Date.now()) {
     || stop < 5 || stop > 50 || take < 5 || take > 100 || ![5, 15].includes(duration)) return state;
   const call = { id: `${now}-${Math.random().toString(36).slice(2, 8)}`, asset, direction, margin, leverage, stop, take,
     entry: quote.price, openedAt: now, expiresAt: now + duration * 60_000, status: 'open' };
-  return { balance: state.balance - margin, calls: [call, ...state.calls].slice(0, 100) };
+  return { balance: state.balance - margin, calls: [call, ...state.calls] };
 }
 
 export function settlePaperCalls(state, quotes, now = Date.now(), manualId = null) {

@@ -36,10 +36,11 @@ function useWidth(min = 320) {
 // Hourly history per pool, fetched one at a time and kept for the session: editing the
 // deposit or range re-runs the replay without fetching again.
 const historyCache = new Map();
-function useHistories(pools) {
-  const keys = pools.map(poolKey).join(',');
+function useHistories(pools, enabled) {
+  const keys = enabled ? pools.map(poolKey).join(',') : '';
   const [, setTick] = useState(0);
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     (async () => {
       for (const pool of pools) {
@@ -60,7 +61,7 @@ function useHistories(pools) {
     })();
     return () => { active = false; };
   }, [keys]);
-  return pools.map(pool => historyCache.get(poolKey(pool)) ?? { status: 'loading' });
+  return pools.map(pool => historyCache.get(poolKey(pool)) ?? { status: enabled ? 'loading' : 'idle' });
 }
 
 function Chips({ label, value, onChange, options }) {
@@ -164,7 +165,9 @@ function FeesChart({ rows, unit }) {
 }
 
 export default function WatchlistSim({ pools, colors }) {
-  const histories = useHistories(pools);
+  // Inputs are drafts until Run: the replay (and the history fetch) uses the last run's values.
+  const [applied, setApplied] = useState(null);
+  const histories = useHistories(pools, !!applied);
   const [amount, setAmount] = useState('10000');
   const [primary, setPrimary] = useState('usd');
   const [hours, setHours] = useState(720);
@@ -178,33 +181,42 @@ export default function WatchlistSim({ pools, colors }) {
 
   const ready = pools.map((pool, i) => ({ pool, history: histories[i] })).filter(r => r.history.status === 'ready' && r.history.data.candles.length > 1);
   const loading = histories.some(h => h.status === 'loading');
+  const firstLoad = !!applied && loading;
 
   // A token can be the primary asset only if every pool holds it (same chain and address, either side).
   const tokenId = (network, token) => token?.address ? `${network}:${token.address}` : null;
   const tokenChoices = ready.length ? [ready[0].history.data.base, ready[0].history.data.quote]
     .map(token => ({ id: tokenId(ready[0].pool.network, token), symbol: token?.symbol }))
     .filter(choice => choice.id && ready.every(r => [r.history.data.base, r.history.data.quote].some(t => tokenId(r.pool.network, t) === choice.id))) : [];
-  const primaryChoice = tokenChoices.find(c => c.id === primary);
+  const draft = { amount, primary, hours, width, mode, costs, shareMode, sharePct };
+  const run = applied ?? draft;
+  const stale = applied && JSON.stringify(draft) !== JSON.stringify(applied);
+  const primaryChoice = tokenChoices.find(c => c.id === run.primary);
+  const draftChoice = tokenChoices.find(c => c.id === primary);
   const unit = primaryChoice ? primaryChoice.symbol : 'USD';
-  const roleFor = data => !primaryChoice ? 'usd' : tokenId(data.network, data.base) === primary ? 'base' : 'quote';
+  const roleFor = data => !primaryChoice ? 'usd' : tokenId(data.network, data.base) === run.primary ? 'base' : 'quote';
 
   const coverage = ready.map(r => (r.history.data.candles.at(-1).t - r.history.data.candles[0].t) / HOUR);
   const windowOk = h => ready.length > 0 && coverage.every(c => c >= h * 0.9);
-  const activeHours = windowOk(hours) ? hours : [...WINDOWS].reverse().find(w => windowOk(w.value))?.value ?? 24;
+  const activeHours = windowOk(run.hours) ? run.hours : [...WINDOWS].reverse().find(w => windowOk(w.value))?.value ?? 24;
   const span = useMemo(() => commonWindow(ready.map(r => r.history.data.candles), activeHours), [ready.map(r => `${poolKey(r.pool)}:${r.history.data.checkedAt}`).join(), activeHours]);
 
-  const deposit = Number(amount), widthPct = Number(width), costsUsd = Number(costs) || 0;
-  const rows = ready.map((r, i) => {
+  const deposit = Number(run.amount), widthPct = Number(run.width), costsUsd = Number(run.costs) || 0;
+  const rows = !applied ? [] : ready.map((r, i) => {
     const candles = span.candles[i];
     const pct = feeOverride[poolKey(r.pool)] !== undefined ? Number(feeOverride[poolKey(r.pool)]) : r.pool.fee;
-    const feeRate = Number.isFinite(pct) && feeOverride[poolKey(r.pool)] !== '' ? pct / 100 : null;
+    // Only the LPs' part of the swap fee counts, when the protocol API reports its cut.
+    const lpShare = r.pool.lpShare > 0 ? r.pool.lpShare : 1;
+    const feeRate = Number.isFinite(pct) && feeOverride[poolKey(r.pool)] !== '' ? pct / 100 * lpShare : null;
     const role = roleFor(r.history.data);
     const last = candles.at(-1);
     const args = { candles, deposit, primary: role, widthPct, feeRate, costs: last ? costsUsd / primaryUsd(last, role) : 0,
-      share: shareMode === 'fixed' ? { mode: 'fixed', pct: Number(sharePct) } : { mode: 'tvl', tvlUsd: r.pool.tvl } };
-    return { key: poolKey(r.pool), name: r.pool.name, dex: r.pool.dex, color: colors[r.pool.slot], data: r.history.data, feePct: pct, feeRate,
+      share: run.shareMode === 'fixed' ? { mode: 'fixed', pct: Number(run.sharePct) } : { mode: 'tvl', tvlUsd: r.pool.tvl } };
+    return { key: poolKey(r.pool), name: r.pool.name, dex: r.pool.dex, color: colors[r.pool.slot], data: r.history.data, feePct: pct, feeRate, lpShare: r.pool.lpShare, feeSource: r.pool.feeSource,
       off: simulate({ ...args, rebalance: false }), on: simulate({ ...args, rebalance: true }) };
-  }).map(row => ({ ...row, sim: mode === 'on' ? row.on : row.off, other: mode === 'on' ? row.off : row.on }));
+  }).map(row => ({ ...row, sim: run.mode === 'on' ? row.on : row.off, other: run.mode === 'on' ? row.off : row.on }));
+  const draftValid = Number(amount) > 0 && Number(width) > 0 && Number(width) < 100;
+  const submit = event => { event.preventDefault(); if (draftValid) setApplied(draft); };
 
   const error = rows.find(r => r.sim.error)?.sim.error;
   const chartRow = rows.find(r => r.key === chartKey) ?? rows[0];
@@ -232,23 +244,27 @@ export default function WatchlistSim({ pools, colors }) {
     <div className="t-ttl"><h2 id="wl-sim-title"><b className="k">[4]</b> Simulate a deposit</h2><span className="d">replay the same position in every watched pool</span></div>
     <div className="t-ttl-r">{span.start ? `${day(span.start)} – ${day(span.end)} · hourly · UTC` : ''}</div>
 
-    <div className="rs-controls">
-      <Field id="rs-amount" label="deposit" value={amount} onChange={setAmount} unit={unit} min="0" invalid={!(deposit > 0)} />
-      <div className="t-fldwrap"><span className="t-lbl">in</span><Chips label="Primary asset" value={primaryChoice ? primary : 'usd'} onChange={changePrimary} options={[{ value: 'usd', label: 'USD' }, ...tokenChoices.map(c => ({ value: c.id, label: c.symbol }))]} /></div>
-      <div className="t-fldwrap"><span className="t-lbl">window</span><Chips label="Window" value={activeHours} onChange={setHours} options={WINDOWS.map(w => ({ ...w, disabled: !windowOk(w.value), title: windowOk(w.value) ? undefined : 'Not enough history in every pool' }))} /></div>
-      <Field id="rs-width" label="range ± around the opening price" value={width} onChange={setWidth} unit="%" min="0" max="100" invalid={!(widthPct > 0 && widthPct < 100)} />
+    <form className="rs-controls" onSubmit={submit}>
+      <Field id="rs-amount" label="deposit" value={amount} onChange={setAmount} unit={draftChoice ? draftChoice.symbol : 'USD'} min="0" invalid={!(Number(amount) > 0)} />
+      <div className="t-fldwrap"><span className="t-lbl">in</span><Chips label="Primary asset" value={draftChoice ? primary : 'usd'} onChange={changePrimary} options={[{ value: 'usd', label: 'USD' }, ...tokenChoices.map(c => ({ value: c.id, label: c.symbol }))]} /></div>
+      <div className="t-fldwrap"><span className="t-lbl">window</span><Chips label="Window" value={applied ? (windowOk(hours) ? hours : activeHours) : hours} onChange={setHours} options={WINDOWS.map(w => ({ ...w, disabled: applied && ready.length > 0 && !windowOk(w.value), title: windowOk(w.value) ? undefined : 'Not enough history in every pool' }))} /></div>
+      <Field id="rs-width" label="range ± around the opening price" value={width} onChange={setWidth} unit="%" min="0" max="100" invalid={!(Number(width) > 0 && Number(width) < 100)} />
       <div className="t-fldwrap"><span className="t-lbl">when price leaves the range</span><Chips label="Rebalance" value={mode} onChange={setMode} options={[{ value: 'off', label: 'hold range' }, { value: 'on', label: 'rebalance (−1%)' }]} /></div>
       <Field id="rs-costs" label="entry + exit costs" value={costs} onChange={setCosts} unit="USD" min="0" />
-      <div className="t-fldwrap"><span className="t-lbl">your share of in-range liquidity</span><Chips label="Liquidity share" value={shareMode} onChange={setShareMode} options={[{ value: 'tvl', label: 'deposit ÷ (TVL + deposit)' }, { value: 'fixed', label: 'set %' }]} /></div>
+      <div className="t-fldwrap rs-share"><span className="t-lbl">your share of in-range liquidity</span><Chips label="Liquidity share" value={shareMode} onChange={setShareMode} options={[{ value: 'tvl', label: 'deposit ÷ (TVL + deposit)' }, { value: 'fixed', label: 'set %' }]} /></div>
       {shareMode === 'fixed' && <Field id="rs-share" label="share" value={sharePct} onChange={setSharePct} unit="%" min="0" max="100" />}
-    </div>
+      <div className="rs-run">
+        <button type="submit" className="t-btn rs-run-btn" disabled={!draftValid || (applied && loading)}><span>[Enter]</span> {applied && loading ? 'loading history…' : applied ? 'run again' : 'run simulation'}</button>
+        <span className={`t-note ${stale ? 'y' : ''}`} role="status">{!applied ? `Replays your deposit in ${pools.length} watched ${pools.length === 1 ? 'pool' : 'pools'} over the selected window.` : stale ? 'Inputs changed. Press run again to update the results.' : 'Results below use these inputs.'}</span>
+      </div>
+    </form>
 
     {loading && !rows.length && <div className="rs-loading" aria-busy="true"><p className="t-note">Loading 30 days of hourly prices for {pools.length} {pools.length === 1 ? 'pool' : 'pools'}…</p><Skeleton className="h-40 w-full" /></div>}
     {histories.map((h, i) => h.status === 'error' && <p key={poolKey(pools[i])} className="t-note r">{pools[i].name}: {h.error}</p>)}
     {error && <p className="t-note r" role="alert">{error}</p>}
 
     {rows.length > 0 && !error && <>
-      {chartRow && <p className="rs-lead">{rows.length > 1 && <><span className="wl-swatch" style={{ background: chartRow.color }} aria-hidden="true" />{chartRow.name}: </>}{chartRow.sim.feesKnown ? sentence(chartRow.sim) : <>Fees can’t be estimated for {chartRow.name} without a fee tier. Enter one in the table.</>}</p>}
+      {chartRow && <p className="rs-lead">{rows.length > 1 && <><span className="wl-swatch" style={{ background: chartRow.color }} aria-hidden="true" />{chartRow.name}{chartRow.dex ? ` on ${chartRow.dex}` : ''}: </>}{chartRow.sim.feesKnown ? sentence(chartRow.sim) : <>Fees can’t be estimated for {chartRow.name} without a fee tier. Enter one in the table.</>}</p>}
 
       <div className="t-scroll"><table className="t-table wl-compare rs-table num">
         <thead><tr><th className="l wl-metric">result</th>{rows.map(row => <th key={row.key} className="l wl-col"><div className="wl-head"><span className="wl-swatch" style={{ background: row.color }} aria-hidden="true" /><span className="wl-name"><span className="w">{row.name}</span><span className="d">{row.dex ?? row.data.network}</span></span></div></th>)}</tr></thead>
@@ -257,24 +273,24 @@ export default function WatchlistSim({ pools, colors }) {
           <tr><td className="l d">ending token value before fees</td>{cell(r => money(r.sim.result.lpBeforeFees, unit))}</tr>
           <tr><td className="l d">your estimated fees</td>{cell(r => !r.sim.feesKnown ? <span className="d">needs a fee tier</span> : <>{money(r.sim.result.fees, unit)}{r.sim.upper.fees - r.sim.result.fees > 1e-9 && <span className="d"> · up to {money(r.sim.upper.fees, unit)}</span>}</>)}</tr>
           <tr><td className="l d">entry and exit costs</td>{cell(r => money(-r.sim.result.costs, unit))}</tr>
-          {mode === 'on' && <tr><td className="l d">rebalance penalties</td>{cell(r => <>{money(-r.sim.penalties, unit)} <span className="d">({r.sim.rebalances}×, already in token value)</span></>)}</tr>}
+          {run.mode === 'on' && <tr><td className="l d">rebalance penalties</td>{cell(r => <>{money(-r.sim.penalties, unit)} <span className="d">({r.sim.rebalances}×, already in token value)</span></>)}</tr>}
           <tr className="rs-strong"><td className="l">ending value</td>{cell(r => <b className="w">{money(r.sim.result.ending, unit)}</b>)}</tr>
-          <tr className="rs-strong"><td className="l">profit or loss</td>{cell(r => <b>{money(r.sim.result.pnl, unit, true)} ({r.sim.result.pnlPct > 0 ? '+' : ''}{r.sim.result.pnlPct.toFixed(2)}%)</b>, r => r.sim.result.pnl >= 0 ? 'g' : 'r')}</tr>
+          <tr className="rs-strong"><td className="l">profit or loss</td>{cell(r => <b>{money(r.sim.result.pnl, unit, true)} ({r.sim.result.pnlPct > 0 ? '+' : r.sim.result.pnlPct < 0 ? '−' : ''}{Math.abs(r.sim.result.pnlPct).toFixed(2)}%)</b>, r => r.sim.result.pnl >= 0 ? 'g' : 'r')}</tr>
           <tr><td className="l d">holding the original tokens</td>{cell(r => money(r.sim.result.holding, unit))}</tr>
           <tr className="rs-strong"><td className="l">difference vs holding</td>{cell(r => <b>{money(r.sim.result.vsHolding, unit, true)}</b>, r => r.sim.result.vsHolding >= 0 ? 'g' : 'r')}</tr>
           <tr><td className="l d">time in range</td>{cell(r => `${Math.round(r.sim.timeInRange * 100)}%`)}</tr>
-          <tr><td className="l d">{mode === 'on' ? 'if you held the range instead' : 'if you rebalanced instead'}</td>{cell(r => r.other.error ? '—' : <>{money(r.other.result.ending, unit)} <span className="d">· {r.other.rebalances} rebalances{r.other.penalties > 0 ? `, −${money(r.other.penalties, unit)}` : ''}</span></>)}</tr>
+          <tr><td className="l d">{run.mode === 'on' ? 'if you held the range instead' : 'if you rebalanced instead'}</td>{cell(r => r.other.error ? '—' : <>{money(r.other.result.ending, unit)} <span className="d">· {r.other.rebalances} rebalances{r.other.penalties > 0 ? `, −${money(r.other.penalties, unit)}` : ''}</span></>)}</tr>
           <tr><td className="l d">range at entry</td>{cell(r => <>{price(r.sim.entry.lower)}–{price(r.sim.entry.upper)} <span className="d">{r.data.quote?.symbol} per {r.data.base?.symbol}</span></>)}</tr>
           <tr><td className="l d">fee tier used</td>{rows.map(row => <td key={row.key} className="l">
             <span className="rs-fee"><input type="number" step="any" min="0" className="num" aria-label={`Fee tier for ${row.name}`} value={feeOverride[row.key] ?? (Number.isFinite(row.feePct) ? row.feePct : '')} placeholder="enter %" onChange={e => setFeeOverride(o => ({ ...o, [row.key]: e.target.value }))} />%</span>
-            <span className="d"> {feeOverride[row.key] !== undefined ? 'yours' : Number.isFinite(row.feePct) ? 'GeckoTerminal' : 'unknown'}</span></td>)}</tr>
+            <span className="d"> {feeOverride[row.key] !== undefined ? 'yours' : row.feeSource ?? 'unknown'}{row.lpShare > 0 && row.lpShare < 1 ? ` · LPs get ${Math.round(row.lpShare * 100)}%` : ''}</span></td>)}</tr>
           <tr><td className="l d">data</td>{cell(r => <span className="d">{r.sim.hours}h of closes{r.sim.gaps ? ` · ${r.sim.gaps}h missing` : ''}{r.sim.crossingHours ? ` · ${r.sim.crossingHours}h crossed a bound` : ''}</span>)}</tr>
         </tbody>
       </table></div>
 
       <div className="rs-chart-head">
         <h3 className="t-sect">price and range</h3>
-        {rows.length > 1 && <Chips label="Pool shown" value={chartRow.key} onChange={setChartKey} options={rows.map(r => ({ value: r.key, label: r.name }))} />}
+        {rows.length > 1 && <Chips label="Pool shown" value={chartRow.key} onChange={setChartKey} options={rows.map(r => ({ value: r.key, label: r.dex ? `${r.name} · ${r.dex}` : r.name }))} />}
       </div>
       {chartRow && <RangeChart sim={chartRow.sim} base={chartRow.data.base?.symbol} quote={chartRow.data.quote?.symbol} unit={unit} />}
 
@@ -283,14 +299,14 @@ export default function WatchlistSim({ pools, colors }) {
       <FeesChart rows={rows} unit={unit} />
 
       <details className="t-details wl-table-view">
-        <summary>daily results for {chartRow.name}</summary>
+        <summary>daily results for {chartRow.name}{chartRow.dex ? ` · ${chartRow.dex}` : ''}</summary>
         <div className="t-scroll"><table className="t-table num">
           <thead><tr><th className="l">day (UTC)</th><th>in range</th><th>fees today</th><th>fees to date</th><th>rebalances</th><th>penalty</th><th>LP value</th></tr></thead>
           <tbody>{chartRow.sim.daily.map(d => <tr key={d.date}><td className="l d">{d.date}</td><td>{d.inRangeHours}/{d.hours}h</td><td>{money(d.feesToday, unit)}</td><td>{money(d.feesToDate, unit)}</td><td>{d.rebalancesToday}</td><td>{d.penaltyToday ? money(-d.penaltyToday, unit) : '—'}</td><td>{money(d.lpValue, unit)}</td></tr>)}</tbody>
         </table></div>
       </details>
 
-      <p className="t-note">Estimates, not a record of real payouts. Fees = hourly volume × fee tier × your assumed share of in-range liquidity, counted only in hours the price stayed inside your range (“up to” adds hours that touched a bound). The TVL share uses today’s TVL as a stand-in for active liquidity, which usually understates a narrow range’s share. Ranges are not snapped to each pool’s ticks. Exits trigger on hourly closes, so a move out and back within an hour is missed. Rebalancing charges 1% of the position at each exit and reopens it around that price. Incentive rewards and fee compounding are excluded.</p>
+      <p className="t-note">Estimates, not a record of real payouts. Fees = hourly volume × fee tier × the LPs’ part of it (where the protocol reports its cut) × your assumed share of in-range liquidity, counted only in hours the price stayed inside your range (“up to” adds hours that touched a bound). The TVL share uses today’s TVL as a stand-in for active liquidity, which usually understates a narrow range’s share. Ranges are not snapped to each pool’s ticks. Exits trigger on hourly closes, so a move out and back within an hour is missed. Rebalancing charges 1% of the position at each exit and reopens it around that price. Incentive rewards and fee compounding are excluded.</p>
     </>}
   </section>;
 }

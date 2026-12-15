@@ -327,6 +327,10 @@
 .rs-key-cross { background: color-mix(in srgb, var(--t-yellow) 22%, transparent); }
 .rs-key-event { width: 10px; border-radius: 50%; background: var(--t-yellow); }
 .rs-loading { display: grid; gap: 10px; }
+.rs-share { grid-column: span 2; }
+.rs-run { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 4px; }
+.rs-run .t-note { margin: 0; }
+@media (max-width: 760px) { .rs-share { grid-column: auto; } }
 
 /* LP Toolkit loading skeleton */
 .toolkit-skeleton-rows { padding: 0 16px 8px; }
@@ -359,6 +363,17 @@
 .paper-modes { display: flex; align-items: center; gap: 5px; margin-top: 14px; }
 .paper-balance { margin-left: auto; color: var(--t-dim); white-space: nowrap; }
 .paper-balance strong { color: var(--t-text); font-weight: 500; }
+.paper-record { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 14px; font-size: 12px; }
+.paper-tabs { display: flex; gap: 8px; margin: 0 0 20px; border-bottom: 1px solid var(--t-faint); }
+.paper-tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 2px solid transparent; color: var(--t-dim); text-decoration: none; }
+.paper-tabs a:hover { color: var(--t-text); }
+.paper-tabs a[aria-current='page'] { border-bottom-color: var(--t-key); color: var(--t-key); }
+.paper-tabs span { padding: 1px 6px; border: 1px solid var(--t-faint); font-size: 11px; }
+.paper-history { min-width: 1100px; }
+.paper-history tbody tr { cursor: default; }
+.paper-history-empty { padding: 36px 12px; text-align: center; }
+.paper-history-empty strong { color: var(--t-text); font-weight: 500; }
+.paper-history-empty .t-note { margin: 8px 0 16px; }
 .paper-panel .t-ttl { gap: 20px; }
 .paper-assets { min-width: 760px; }
 .paper-assets tbody tr { cursor: pointer; }

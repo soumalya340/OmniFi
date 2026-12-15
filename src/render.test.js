@@ -10,7 +10,11 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
   const originalStorage = globalThis.localStorage;
   const originalLocation = globalThis.location;
   let saved = { priceMode: 'manual' };
-  globalThis.localStorage = { getItem: key => key === 'omnifi-perp-calculator-v1' ? JSON.stringify(saved) : null, setItem: () => {} };
+  const paperHistory = { balance: 10005, calls: [
+    { id: 'older', asset: 'SOL', direction: 'up', margin: 50, leverage: 2, entry: 50, exit: 50.5, openedAt: 1730000000000, settledAt: 1730000300000, status: 'settled', pnl: 0.9, reason: 'timer' },
+    { id: 'newer', asset: 'ETH', direction: 'down', margin: 40, leverage: 3, entry: 3000, exit: 3010, openedAt: 1730100000000, settledAt: 1730100300000, status: 'settled', pnl: -0.4, reason: 'closed early' },
+  ] };
+  globalThis.localStorage = { getItem: key => key === 'omnifi-perp-calculator-v1' ? JSON.stringify(saved) : key === 'omnifi-paper-calls-v1' ? JSON.stringify(paperHistory) : null, setItem: () => {} };
   globalThis.location = { search: '', hash: '' };
   const httpServer = createHttpServer();
   const server = await createServer({
@@ -47,6 +51,14 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     for (const asset of ['SOL', 'SUI', 'ETH', 'BTC', 'HYPE', 'ZEC']) assert.ok(tokens.includes(` ${asset}</td>`));
     assert.match(tokens, /5 min/);
     assert.match(tokens, /15 min/);
+    assert.match(tokens, /href="#strategies\/history"/);
+    globalThis.location.hash = '#strategies/history';
+    const history = renderApp().replaceAll('<!-- -->', '');
+    assert.match(history, /Trade history/);
+    assert.match(history, /2 completed trades/);
+    assert.ok(history.indexOf('ETH ↓ down') < history.indexOf('SOL ↑ up'));
+    assert.match(history, /closed early/);
+    assert.doesNotMatch(history, /enter arena/);
     globalThis.location.hash = '#strategies/SOL';
     const result = renderApp().replaceAll('<!-- -->', '');
     assert.match(result, /paper trade/);
