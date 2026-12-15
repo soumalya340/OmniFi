@@ -2,7 +2,8 @@ import { onchain } from './coingecko.js';
 
 export const MAX_POOLS = 4;
 const NETWORK = /^[a-z0-9_-]{2,40}$/;
-const ADDRESS = /^[A-Za-z0-9_-]{20,90}$/;
+// Near pool ids contain colons and dots, e.g. nep141:eth-0x….omft.near___nep141:sol.omft.near
+const ADDRESS = /^[A-Za-z0-9_.:-]{20,200}$/;
 
 const number = value => value == null || value === '' || !Number.isFinite(Number(value)) ? null : Number(value);
 
@@ -12,17 +13,20 @@ export function parsePoolList(value) {
   if (!items.length || items.length > MAX_POOLS) return null;
   const pools = [];
   for (const item of items) {
-    const [network, address, extra] = item.split(':');
-    if (extra !== undefined || !NETWORK.test(network ?? '') || !ADDRESS.test(address ?? '')) return null;
+    // Split on the first colon only: the address may contain more.
+    const split = item.indexOf(':');
+    const network = split > 0 ? item.slice(0, split) : '';
+    const address = item.slice(split + 1);
+    if (!NETWORK.test(network) || !ADDRESS.test(address)) return null;
     if (!pools.some(pool => pool.network === network && pool.address === address)) pools.push({ network, address });
   }
   return pools;
 }
 
-export function parsePool(item, dexNames) {
+export function parsePool(item, dexNames, network) {
   const a = item.attributes ?? {};
-  const address = a.address ?? item.id.slice(item.id.lastIndexOf('_') + 1);
-  const network = item.id.slice(0, -(address.length + 1));
+  // Ids are "<network>_<address>"; network ids can contain "_" too, so use the one we asked for.
+  const address = a.address ?? item.id.slice(network.length + 1);
   const txns = a.transactions?.h24;
   return {
     network,
@@ -54,10 +58,10 @@ export async function watchlistResponse(url, env = process.env, fetchImpl = fetc
     // One call per network for the snapshot, made one at a time to respect the rate limit.
     for (const network of new Set(requested.map(pool => pool.network))) {
       const addresses = requested.filter(pool => pool.network === network).map(pool => pool.address);
-      const result = await onchain(`/networks/${network}/pools/multi/${addresses.join(',')}`, { include: 'dex' }, env, fetchImpl);
+      const result = await onchain(`/networks/${network}/pools/multi/${addresses.map(encodeURIComponent).join(',')}`, { include: 'dex' }, env, fetchImpl);
       const dexNames = new Map((result.included ?? []).filter(item => item.type === 'dex').map(item => [item.id, item.attributes?.name]));
       for (const item of result.data ?? []) {
-        const pool = parsePool(item, dexNames);
+        const pool = parsePool(item, dexNames, network);
         found.set(`${pool.network}:${pool.address.toLowerCase()}`, pool);
       }
     }
@@ -67,7 +71,7 @@ export async function watchlistResponse(url, env = process.env, fetchImpl = fetc
       if (!pool) { pools.push({ network, address, missing: true }); continue; }
       // Daily volume for the last 7 days; a failure here leaves the snapshot usable.
       try {
-        const history = await onchain(`/networks/${network}/pools/${pool.address}/ohlcv/day`, { limit: 7, currency: 'usd' }, env, fetchImpl);
+        const history = await onchain(`/networks/${network}/pools/${encodeURIComponent(pool.address)}/ohlcv/day`, { limit: 7, currency: 'usd' }, env, fetchImpl);
         pool.history = (history.data?.attributes?.ohlcv_list ?? []).map(row => ({ time: row[0] * 1000, volume: number(row[5]) })).sort((a, b) => a.time - b.time);
       } catch {
         pool.history = null;

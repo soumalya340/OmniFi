@@ -10,7 +10,10 @@ export const NETWORKS = [
   ['arbitrum', 'Arbitrum'], ['polygon_pos', 'Polygon'], ['optimism', 'Optimism'], ['avax', 'Avalanche'],
 ];
 const NETWORK = /^[a-z0-9_-]{2,40}$/;
-const ADDRESS = /^[A-Za-z0-9_-]{20,90}$/;
+// Pool ids vary by chain: base58 on Solana, 0x hex on EVM chains, and on Near things like
+// "nep141:eth-0xa0b8….omft.near___nep141:sol.omft.near" (colons, dots, up to ~130 chars).
+const ADDRESS = /^[A-Za-z0-9_.:-]{20,200}$/;
+export const isValidPool = pool => NETWORK.test(pool?.network ?? '') && ADDRESS.test(pool?.address ?? '');
 
 // EVM addresses are case-insensitive; Solana addresses are not.
 const canonical = address => /^0x[0-9a-fA-F]+$/.test(address) ? address.toLowerCase() : address;
@@ -24,15 +27,16 @@ export function parsePoolInput(text, network) {
   if (/geckoterminal\.com/i.test(value)) {
     try {
       const [chain, kind, address] = new URL(/^https?:/i.test(value) ? value : `https://${value}`).pathname.split('/').filter(Boolean);
-      if (kind === 'pools') candidate = { network: chain, address };
+      if (kind === 'pools' && address) candidate = { network: chain, address: decodeURIComponent(address) };
     } catch {}
-  } else if (value.includes(':')) {
-    const [chain, address] = value.split(':');
-    candidate = { network: chain.trim().toLowerCase(), address: address?.trim() };
+  } else if (value.includes(':') && !/^nep\d+:/i.test(value)) {
+    // "network:address"; the address itself may contain colons, so split on the first one only.
+    const split = value.indexOf(':');
+    candidate = { network: value.slice(0, split).trim().toLowerCase(), address: value.slice(split + 1).trim() };
   } else {
     candidate = { network, address: value };
   }
-  if (!candidate || !NETWORK.test(candidate.network ?? '') || !ADDRESS.test(candidate.address ?? '')) {
+  if (!isValidPool(candidate)) {
     return { error: 'That is not a pool address or a GeckoTerminal pool link.' };
   }
   return { pool: { network: candidate.network, address: canonical(candidate.address) } };
@@ -40,6 +44,8 @@ export function parsePoolInput(text, network) {
 
 // Each pool keeps the colour slot it was added with, so removing one never repaints the others.
 export function addPool(list, pool) {
+  // Same check as readWatchlist, so nothing can be added that a later read would drop.
+  if (!isValidPool(pool)) return { error: 'That pool address is not one the watchlist can track.' };
   if (list.some(item => poolKey(item) === poolKey(pool))) return { error: 'That pool is already in your watchlist.' };
   if (list.length >= MAX_POOLS) return { error: `Your watchlist is full. Remove a pool first (max ${MAX_POOLS}).` };
   const used = new Set(list.map(item => item.slot));
@@ -53,7 +59,7 @@ export function readWatchlist(storage = globalThis.localStorage) {
   try {
     const list = JSON.parse(storage?.getItem(STORAGE_KEY) || '[]');
     if (!Array.isArray(list)) return [];
-    return list.filter(item => NETWORK.test(item?.network ?? '') && ADDRESS.test(item?.address ?? '') && [0, 1, 2, 3].includes(item.slot)).slice(0, MAX_POOLS);
+    return list.filter(item => isValidPool(item) && [0, 1, 2, 3].includes(item.slot)).slice(0, MAX_POOLS);
   } catch { return []; }
 }
 

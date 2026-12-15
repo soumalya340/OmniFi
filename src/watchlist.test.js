@@ -4,12 +4,16 @@ import { addPool, MAX_POOLS, parsePoolInput, poolKey, readWatchlist, removePool 
 
 const SOL = 'Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE';
 const ETH = '0x88E6A0c2dDD26FEEb64F039a2c41296FcB3f5640';
+const NEAR = 'nep141:eth-0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48.omft.near___nep141:sol.omft.near';
 
 test('pool input accepts GeckoTerminal links, network:address and bare addresses', () => {
   assert.deepEqual(parsePoolInput(`https://www.geckoterminal.com/solana/pools/${SOL}`, 'eth').pool, { network: 'solana', address: SOL });
   assert.deepEqual(parsePoolInput(`geckoterminal.com/eth/pools/${ETH}?utm=x`, 'solana').pool, { network: 'eth', address: ETH.toLowerCase() });
   assert.deepEqual(parsePoolInput(`base:${ETH}`, 'solana').pool, { network: 'base', address: ETH.toLowerCase() });
   assert.deepEqual(parsePoolInput(`  ${SOL} `, 'solana').pool, { network: 'solana', address: SOL });
+  assert.deepEqual(parsePoolInput(`near:${NEAR}`, 'solana').pool, { network: 'near', address: NEAR });
+  assert.deepEqual(parsePoolInput(NEAR, 'near').pool, { network: 'near', address: NEAR });
+  assert.deepEqual(parsePoolInput(`https://www.geckoterminal.com/near/pools/${encodeURIComponent(NEAR)}`, 'solana').pool, { network: 'near', address: NEAR });
   assert.ok(parsePoolInput('', 'solana').error);
   assert.ok(parsePoolInput('SOL/USDC', 'solana').error);
   assert.ok(parsePoolInput('https://www.geckoterminal.com/solana/tokens/abc', 'solana').error);
@@ -34,4 +38,10 @@ test('stored watchlists are validated when read', () => {
   assert.deepEqual(readWatchlist(storage('not json')), []);
   assert.deepEqual(readWatchlist(storage(JSON.stringify([{ network: 'solana', address: SOL, slot: 0 }, { network: 'x y', address: SOL, slot: 1 }, { network: 'solana', address: SOL, slot: 9 }]))),
     [{ network: 'solana', address: SOL, slot: 0 }]);
+});
+
+test('a Near pool added from the LP Toolkit is still there when the list is read back', () => {
+  const { list } = addPool([], { network: 'near', address: NEAR, label: 'USDC / SOL' });
+  assert.deepEqual(readWatchlist({ getItem: () => JSON.stringify(list) }), list);
+  assert.match(addPool([], { network: 'near', address: 'has spaces in it, not a pool id' }).error, /not one/);
 });
