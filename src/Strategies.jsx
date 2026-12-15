@@ -144,7 +144,7 @@ function TradeHistory({ calls }) {
   </Panel>;
 }
 
-export default function Strategies({ path = [] }) {
+export default function Strategies({ path = [], plan }) {
   const { publicKey, signMessage } = useWallet();
   const wallet = publicKey?.toBase58();
   const routeAsset = ASSETS.find(item => item.id === path[0]);
@@ -155,8 +155,12 @@ export default function Strategies({ path = [] }) {
   const [duration, setDuration] = useState(5);
   const [frame, setFrame] = useState('1m');
   const [chartMode, setChartMode] = useState('tradingview');
-  const [leverage, setLeverage] = useState(1);
-  const [margin, setMargin] = useState('50');
+  // A plan handed over from Risk Calc (#strategies/SOL?side=short&lev=10&margin=490) pre-fills leverage and margin.
+  const planLeverage = Math.round(Number(plan?.get('lev')));
+  const planMargin = Number(plan?.get('margin'));
+  const planSide = plan?.get('side') === 'long' ? 'up' : plan?.get('side') === 'short' ? 'down' : null;
+  const [leverage, setLeverage] = useState(planLeverage >= 1 ? Math.min(30, planLeverage) : 1);
+  const [margin, setMargin] = useState(() => planMargin >= 0.5 ? String(Math.min(planMargin, readPaper().balance)) : '50');
   const [stop, setStop] = useState(15);
   const [take, setTake] = useState(30);
   const [paper, setPaper] = useState(readPaper);
@@ -298,7 +302,8 @@ export default function Strategies({ path = [] }) {
         <div className="t-row paper-take-row"><label className="k" htmlFor="paper-take">take profit <span className="d">[↑/↓]</span></label><span className="g num">{take}%</span></div><input className="t-range" id="paper-take" type="range" min="5" max="100" step="5" value={take} onChange={event => setTake(Number(event.target.value))} /><div className="t-row t-row-flush d"><span>5% of margin</span><span>100% of margin</span></div>
         <div className="paper-outcomes"><div><span>worst case loss</span><strong className="r">{amount(callMargin * stop / 100)}</strong><small>@ {(stop / leverage).toFixed(2)}% price move</small></div><div><span>take profit after fee</span><strong className="g">{amount(callMargin * take / 100 * .9)}</strong><small>@ {(take / leverage).toFixed(2)}% price move</small></div></div>
         <div className="paper-facts"><div><span>settles in</span><b>{duration}:00</b></div><div><span>settlement</span><b>sampled mark</b></div><div><span>paper fee</span><b>10% of profit</b></div></div>
-        <div className="paper-call-buttons"><button type="button" className="paper-call-button up" disabled={!canCall} onClick={() => open('up')}>[u] ↑ WILL GO UP<small>higher in {duration} mins</small></button><button type="button" className="paper-call-button down" disabled={!canCall} onClick={() => open('down')}>[d] ↓ WILL GO DOWN<small>lower in {duration} mins</small></button></div>
+        {planSide && <p className="t-note" role="status">From your Risk Calc plan: {plan.get('side')} {planLeverage}× on {asset}, so the matching call is <span className="w">{planSide}</span>.{planLeverage > 30 && <> Paper calls go up to 30×.</>}</p>}
+        <div className="paper-call-buttons"><button type="button" className={`paper-call-button up${planSide === 'up' ? ' is-planned' : ''}`} disabled={!canCall} onClick={() => open('up')}>[u] ↑ WILL GO UP<small>higher in {duration} mins</small></button><button type="button" className={`paper-call-button down${planSide === 'down' ? ' is-planned' : ''}`} disabled={!canCall} onClick={() => open('down')}>[d] ↓ WILL GO DOWN<small>lower in {duration} mins</small></button></div>
         {error && <p className="t-note r" role="alert">{error}</p>}
         <p className="t-note"><span className={freshQuote(quote, now) ? 'g' : 'y'}>●</span> {freshQuote(quote, now) ? 'live' : market.error ? 'unavailable' : 'waiting for'} mark price <span className="w num">{price(quote?.price)}</span> · Hyperliquid</p>
       </Panel></div>

@@ -1,229 +1,254 @@
 ---
-name: OmniFi Risk Calc
-character: sober, exact, a little cautionary
+name: OmniFi
+description: A keyboard-driven terminal for planning and practising Solana perp trades
 colors:
-  dark:
-    bg: "#121213"
-    surface: "#18181a"
-    raised: "#212124"
-    hover: "#2a2a2e"
-    field: "#141416"
-    line: "rgba(237, 237, 237, .08)"
-    line-strong: "rgba(237, 237, 237, .14)"
-    text: "#ededed"
-    fg-2: "#a1a1a6"
-    fg-3: "#85858b"
-    mint: "#c4ebd1"
-    mint-ink: "#10291a"
-    positive: "#4cc38a"
-    negative: "#ff6369"
-    amber: "#e5b45a"
-  light:
-    bg: "#fafafa"
-    surface: "#ffffff"
-    raised: "#f4f4f5"
-    hover: "#ebebed"
-    field: "#ffffff"
-    line: "rgba(23, 23, 23, .08)"
-    line-strong: "rgba(23, 23, 23, .16)"
-    text: "#171717"
-    fg-2: "#525252"
-    fg-3: "#6b6b6b"
-    mint: "#206845"
-    mint-ink: "#ffffff"
-    positive: "#15803d"
-    negative: "#dc2626"
-    amber: "#8a5a0b"
+  ink-black: "#0c0c0e"
+  raised-ink: "#131316"
+  hover-ink: "#151518"
+  selected-row: "#1c1c21"
+  rule-grey: "#34343b"
+  hairline: "rgba(236, 236, 240, .16)"
+  paper-white: "#ececef"
+  secondary-ink: "#d6d6db"
+  dim-ink: "#8b8b93"
+  muted-ink: "#7d7d86"
+  cursor-violet: "#ab9dff"
+  gain-green: "#4cc38a"
+  loss-red: "#ff6369"
+  caution-amber: "#e5b45a"
 typography:
-  sans: "IBM Plex Sans"
-  mono: "IBM Plex Mono"
-  weights: [400, 500]
-  rare-emphasis: 600
-  scale:
-    result: "clamp(40px, 4.4vw, 56px) / 1.05"
-    page-title: "32px / 40px"
-    live-price: "24px / 32px"
-    panel-title: "20px / 28px"
-    body: "14px / 20px"
-    label: "13px / 20px"
-    meta: "12px / 16px"
+  result:
+    fontFamily: "JetBrains Mono, IBM Plex Mono, ui-monospace, Menlo, monospace"
+    fontSize: "56px"
+    fontWeight: 500
+    lineHeight: 1.05
+    letterSpacing: "-0.02em"
+  live-price:
+    fontFamily: "JetBrains Mono, IBM Plex Mono, ui-monospace, Menlo, monospace"
+    fontSize: "28px"
+    fontWeight: 500
+    lineHeight: "36px"
+  readout:
+    fontFamily: "JetBrains Mono, IBM Plex Mono, ui-monospace, Menlo, monospace"
+    fontSize: "24px"
+    fontWeight: 400
+    fontFeature: "tnum"
+  stat:
+    fontFamily: "JetBrains Mono, IBM Plex Mono, ui-monospace, Menlo, monospace"
+    fontSize: "20px"
+    fontWeight: 400
+    fontFeature: "tnum"
+  body:
+    fontFamily: "JetBrains Mono, IBM Plex Mono, ui-monospace, Menlo, monospace"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.55
+  input:
+    fontFamily: "JetBrains Mono, IBM Plex Mono, ui-monospace, Menlo, monospace"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.5
+  meta:
+    fontFamily: "JetBrains Mono, IBM Plex Mono, ui-monospace, Menlo, monospace"
+    fontSize: "13px"
+    fontWeight: 400
+    lineHeight: "20px"
+  note:
+    fontFamily: "JetBrains Mono, IBM Plex Mono, ui-monospace, Menlo, monospace"
+    fontSize: "12px"
+    fontWeight: 400
+    lineHeight: "20px"
+  axis:
+    fontFamily: "JetBrains Mono, IBM Plex Mono, ui-monospace, Menlo, monospace"
+    fontSize: "11px"
+    fontWeight: 400
 rounded:
-  control: 8px
-  inner-card: 12px
-  panel: 16px
-  tick: 1px
+  none: "0px"
+  swatch: "2px"
 spacing:
-  grid: 4px
-  page-edge: [32px, 24px, 16px]
-  panel-padding: [24px, 20px, 16px]
-  control-height: 40px
-motion:
-  ease: "cubic-bezier(.22, 1, .36, 1)"
+  grid: "4px"
+  xs: "8px"
+  sm: "12px"
+  md: "16px"
+  lg: "20px"
+  xl: "24px"
+components:
+  panel:
+    backgroundColor: "{colors.ink-black}"
+    rounded: "{rounded.none}"
+    padding: "24px 20px 20px"
+  button-primary:
+    backgroundColor: "{colors.cursor-violet}"
+    textColor: "{colors.ink-black}"
+    rounded: "{rounded.none}"
+    padding: "8px 16px"
+  button-outline:
+    backgroundColor: "{colors.ink-black}"
+    textColor: "{colors.cursor-violet}"
+    rounded: "{rounded.none}"
+    padding: "6px 16px"
+  button-outline-hover:
+    backgroundColor: "{colors.selected-row}"
+  chip:
+    textColor: "{colors.dim-ink}"
+    padding: "2px 4px"
+  chip-selected:
+    backgroundColor: "{colors.selected-row}"
+    textColor: "{colors.cursor-violet}"
+  table-row-selected:
+    backgroundColor: "{colors.selected-row}"
+  wallet-button:
+    textColor: "{colors.paper-white}"
+    rounded: "{rounded.none}"
+    size: "40px"
 ---
 
-# OmniFi Risk Calc design
+# Design System: OmniFi
 
-Risk Calc is a planning tool for perpetual futures traders. You enter a position, and it shows your P&L at a scenario price and where you get liquidated. The interface should feel like an instrument rather than a trading floor. It stays quiet, figures read as measurements, and red is saved for the one thing that can hurt you.
+## Overview
 
-Source of truth:
+**Creative North Star: "The Night Desk Terminal"**
 
-- `src/styles.css` holds the app's tokens and component styles. It loads into the `legacy` cascade layer.
-- `src/index.css` is the entry. It holds Tailwind, the shadcn token mapping and the dark variant.
-- `src/components/ui/` holds the shadcn components (Base UI, style `base-nova`).
+OmniFi looks like a trader's terminal at a desk late at night: near-black ink, thin ruled boxes, monospaced figures and one violet light that marks where your keys go. It's an instrument, not a trading floor. The chrome stays dark and quiet so the figures carry the screen, and the loudest thing on any view is the number that tells you what you make or lose.
 
-If this file and the code disagree, the code wins. Update this file.
+Colour is rationed. Cursor Violet marks the keys you press, what's selected and the single primary action. Green and red appear only on data: gains, losses, trade direction and the liquidation price. Amber means a feed is connecting or stale. Everything else is neutral ink, so when red shows up it means something can hurt you.
+
+The terminal has two themes. **Violet** is the default, and `[T]` switches to **mono**, which is pure black and white. Both share the same structure. This system replaced a violet→blue→teal gradient look, with gradient borders, a gradient wordmark and gradient buttons. That look is rejected: no hue gradients, no glow and no second accent hue.
+
+**Key Characteristics:**
+- Box-drawn panels: hairline borders with the title sitting in the top rule, like `── [2] Trade setup ──`
+- Every action has a `[k]` keycap shortcut, and the brackets are the signature
+- One monospaced family for everything, with tabular figures
+- Square corners everywhere
+- Flat: depth comes from ink steps and hairlines, never shadows
+- Dense and keyboard-first, on a 4px grid
 
 ## Colors
 
-The theme is set by `data-theme` on `<html>`. Dark is the default, and `data-theme="light"` swaps every token at once.
+Neutral ink with one violet key light. Green, red and amber are reserved for meaning.
 
-| Role | Token | Use |
-|---|---|---|
-| Page | `--bg` | Page background, top bar |
-| Panel | `--surface` | Panels, popovers |
-| Raised | `--raised` | Inner cards, live price box, tinted rows, muted/secondary/accent in shadcn |
-| Hover | `--hover` | Hover step above raised |
-| Field | `--field` | Input wells, chart stage |
-| Hairline | `--line` | Panel borders, dividers |
-| Strong hairline | `--line-strong` | Input borders, the price map rail |
-| Primary text | `--text` | Headings, figures |
-| Secondary text | `--fg-2` | Labels, descriptions, icons |
-| Muted text | `--fg-3` | Meta, units, captions |
-| Accent | `--mint` | Primary action, focus ring, brand mark. Nothing else |
-| Profit | `--positive` | Gains, Long, live feed status |
-| Loss | `--negative` | Losses, Short, liquidation, errors |
-| Caution | `--amber` | Connecting or stale feed states |
+### Primary
+- **Cursor Violet** (#ab9dff): `[k]` keycaps, selected chips and tabs (as text plus a 1px underline), the primary action's fill, focus outlines, the slider thumb, the current-price line in charts and the wordmark's slash mark. Nothing else.
 
-How the shadcn tokens map onto these (`src/index.css`):
+### Semantic
+- **Gain Green** (#4cc38a): profit, long, a rising price and the live network status square.
+- **Loss Red** (#ff6369): loss, short, liquidation, errors and an unreachable RPC.
+- **Caution Amber** (#e5b45a): stale or connecting feeds, latency over 800ms, indicative data and rebalance events in the range simulator.
 
-| shadcn token | Points at |
-|---|---|
-| `background` | `--bg` |
-| `card`, `popover` | `--surface` |
-| `primary` / `primary-foreground` | `--mint` / `--mint-ink` |
-| `secondary`, `muted`, `accent` | `--raised` |
-| `muted-foreground` | `--fg-2` |
-| `destructive` | `--negative` |
-| `border` | `--line` |
-| `input` | `--line-strong` |
-| `ring` | `--mint` |
+### Neutral
+- **Ink Black** (#0c0c0e): page and panel background. Panel titles sit on it to cut through the border.
+- **Raised Ink** (#131316): base-layer raised surfaces (`--raised`).
+- **Hover Ink** (#151518): table-row hover.
+- **Selected Row** (#1c1c21): selected rows and chips, outline-button hover and chart gridlines.
+- **Rule Grey** (#34343b): dashed rules, input underlines, faint text and the slider track.
+- **Hairline** (rgba(236, 236, 240, .16)): panel and control borders.
+- **Paper White** (#ececef): primary text and figures.
+- **Secondary Ink** (#d6d6db): links and secondary values (`.c`, `--t-cyan`).
+- **Dim Ink** (#8b8b93): labels, table headers, nav labels, meta and notes.
+- **Muted Ink** (#7d7d86, 4.8:1 on Ink Black): the quietest meta (`--fg-3`).
 
-The stylesheet also exposes `positive` and `negative` as Tailwind colors (`text-positive`, `bg-negative/10`).
+**Mono theme:** pure black (#000) background, #d9d9d9 text, white keys, links and caution, hairlines at rgba(242, 242, 242, .3), and keycaps at weight 500. Green and red stay so P&L still reads.
 
-Rules:
+### Named Rules
 
-- **Mint and profit green are different colors.** Mint is chrome: the primary action, focus and selection. `--positive` is data: a gain. Never swap them.
-- **Green and red only carry meaning.** They mark P&L, trade direction and liquidation. They are not decoration.
-- **Tints use `color-mix`.** For example, the gain result card is `color-mix(in srgb, var(--positive) 9%, var(--surface))` with a 20% border. Don't hardcode tinted hexes.
-- **Depth on dark comes from surface steps and hairlines.** Shadows are used only by `--shadow-float`, for popovers.
-- **Contrast.** On the light theme, mint and the semantic colors are dark shades so they pass 4.5:1 as text.
+**The One Light Rule.** Cursor Violet is the only accent. If something new needs emphasis, use Paper White and size before reaching for a new hue.
+
+**The Meaning-Only Rule.** Green and red mark P&L, trade direction and liquidation. They are never decoration, and they never fill a block. Selected long and short use a 14% tint, coloured text and a 1px underline.
+
+**The No-Gradient Rule.** No colour transitions from one hue to another anywhere: no borders, text, buttons or logo.
 
 ## Typography
 
-- **IBM Plex Sans** is used for all interface text.
-- **IBM Plex Mono** with `tabular-nums` is used for every figure: inputs, outputs, prices, metrics, the result amount, table cells and price map labels. Add the `num` class to any new element that shows a number.
-- **Weights are 400 and 500.** 600 is used only for the wordmark. Hierarchy comes from size and color, not weight.
-- **Sentence case everywhere.** No uppercase tracked labels.
-- **Short strings take no trailing period.** That covers headings, labels, buttons and captions. Paragraphs of several sentences keep their periods.
-- **Tight tracking is only for large display text.** The result amount is `-.03em` and the page title `-.01em`. Small text is never tightened.
-- **Number formatting is consistent.** Minus is the true minus sign (`−`). Units are split from the amount and set at `.4em` with 72% opacity on the hero result. Price digits follow `priceDigits()` in `App.jsx`.
+**Mono Font:** JetBrains Mono, falling back to IBM Plex Mono, ui-monospace and Menlo. It's the only family in the terminal; `--sans` and `--mono` both point at it. Monospace makes every figure line up and keeps the keycap brackets even.
+
+### Hierarchy
+- **Result** (500, 56px, 1.05, -0.02em; 40px under 760px): the P&L at scenario price. The largest figure on the screen, always beside the liquidation estimate at Live price size so loss is as visible as profit.
+- **Live price** (500, 28px, 36px): the current quote in Trade setup.
+- **Readout** (400, 24px, tabular): the editable leverage `10×` and the paper arena quote.
+- **Stat** (400, 20px, tabular): metric values in stat rows.
+- **Input** (400, 15px, 1.5): typed values in underline fields and the pair select.
+- **Body** (400, 14px, 1.55): panel content, nav, table cells and panel titles.
+- **Meta** (400, 13px, 20px): header tagline, network info, info pops and the price map.
+- **Note** (400, 12px, 20px): notes, stat labels, table footers and the paper record.
+- **Axis** (400, 11px): chart axes and watchlist bars. Nothing goes smaller.
+
+Weights are 400 and 500 only. Hierarchy comes from size and ink: Paper White, then Dim, then Muted.
+
+**The Tabular Rule.** Every figure uses tabular numbers, and one column uses one format.
 
 ## Layout
 
-- The content is capped at 1376px wide. Page edges are 32px, then 24px below 850px, then 16px below 600px.
-- The workspace is two columns: the trade setup panel (`minmax(340px, 400px)`) and the result panel (fluid). The chart and the analysis tabs sit below them.
-- The layout stacks into one column below 850px.
-- Breakpoints are 1100, 850, 600 and 390px.
-- Spacing sits on a 4px grid. Space inside a group is smaller than space between groups, for example 8px from a label to its field and 24px between form blocks.
+- The shell fills the window with 16px 24px padding (16px 12px under 760px). It's desktop-first and keeps full width.
+- Panels stack 16px apart, and grid gaps are 16px. Rows of two use `1fr 1fr`. Trade setup uses `minmax(360px, .85fr) 1.6fr`.
+- Risk Calc reads in task order: [1] Trade setup and [2] Result come first, so the answer sits in the first viewport. [3] Market chart, [4] the move note, [5] funding, [6] leverage comparison, [7] target liquidation and [8] how it works follow. Panel numbers match the `1`–`8` jump keys.
+- Panel padding is 24px at the top (clearing the title in the rule), 20px at the sides and 20px at the bottom.
+- Rows inside panels are 12px apart. Section breaks are 16px dashed rules. Stat rows are split by dashed rules with 12px vertical padding.
+- Table cells are 4px 12px with a 24px line height. Header cells are 8px 12px.
+- Breakpoints: 1100px stacks the paired grids and the paper arena, and drops stat grids to two columns. 760px hides the header tagline and network info and shrinks the result figure.
+- Everything sits on a 4px grid. Panel titles are offset -11px to centre a 22px line on the border, which is the only off-grid value.
 
-## Shapes and elevation
+## Elevation & Depth
 
-- Radius nests. Panels are 16px, inner cards 12px, controls 8px, and ticks and rails 1–2px. The shadcn `--radius` is `0.5rem`.
-- Borders are 1px hairlines from `--line`.
-- The top bar is flat. It has a bottom hairline and no blur or shadow.
+It's flat. There are no shadows in the terminal. Depth comes from ink steps (Ink Black → Hover Ink → Selected Row) and hairlines. Popovers, the wallet menu and info pops are bordered ink boxes with no shadow. The help overlay dims the page behind it with rgba(6, 6, 8, .84).
+
+**The Ruled Box Rule.** If something needs separating, give it a hairline or a dashed rule, never a shadow or a glow.
+
+## Shapes
+
+Corners are square: 0 on panels, buttons, inputs, selects, tabs, badges, skeletons and the wallet button. The only exceptions are 2px on watchlist colour swatches and circles for chart event dots and the price-map ticks.
+
+Inputs are underline-only fields: a 1px dashed Rule Grey bottom border that turns Cursor Violet on focus and Loss Red when invalid. Section labels start with `── `, and disclosures use `▸` and `▾`.
 
 ## Components
 
-Use shadcn components for controls. Keep the app-specific pieces as plain CSS in `styles.css`.
+**Panel.** A ruled box with its title in the top border. A hairline border on Ink Black, square corners and 24/20/20 padding. The title strip (`.t-ttl`) reads `[n] Title [i]`, with an optional right-side label (`.t-ttl-r`) in Dim Ink.
 
-| Need | Use |
-|---|---|
-| Number input with a unit | `Field` + `InputGroup` + `InputGroupInput className="num"` + `InputGroupAddon align="inline-end"`, at a height of 40px (`h-10`) |
-| Stepper | `InputGroupButton size="icon-sm"` with an `aria-label` |
-| Two or three options | `ToggleGroup variant="outline" spacing={0}`. The value is an array |
-| Long / Short | A ToggleGroup tinted with `aria-pressed:bg-positive/10 aria-pressed:text-positive` (the negative equivalent for Short) |
-| Source or exchange picker | `Select` with an `items` array |
-| Scenario price | `Slider`. The value is an array |
-| Analysis views | `Tabs` with `TabsList variant="line"` |
-| Leverage comparison | `Table`. The current row has `data-state="selected"` and a `Badge` reading "Current" |
-| Optional settings | `Collapsible` with a ghost `Button` trigger |
-| Status | `Badge`, colored with `text-positive` or `text-negative` |
-| Warnings | `Alert` |
-| No data yet | `Empty` |
-| Navigation menu | `DropdownMenu` with a radio group, and an outline icon `Button` as the trigger |
-| External link | `Button nativeButton={false} render={<a … />}` |
+**Keycap.** The signature. `[k]` in Cursor Violet (`.k`) before every action label in the nav, panel titles, links and buttons. Field labels are Dim Ink, never violet. Labels next to keys use Dim Ink in the nav and turn Paper White on hover or when current. Keycap hints are hidden on touch devices.
 
-Base UI notes: triggers take a `render` prop, not `asChild`. Icons inside buttons get `data-icon="inline-start"` or `data-icon="inline-end"` and no size classes.
+**Primary button.** The one decisive action on a view, such as "enter arena". A Cursor Violet fill with Ink Black text at weight 500, 8px 16px padding and square corners. On hover the fill lightens 14% toward white; on press it scales to .98.
 
-### App-specific pieces
+**Outline button.** A hairline border, Cursor Violet text and 6px 16px padding. Hover fills it with Selected Row. When disabled it drops to 40% opacity.
 
-These stay as plain CSS:
+**Chip** (`.t-opt`). A text option such as `2×` or `10×`. Dim Ink, turning Paper White on hover. When selected it gets a Selected Row background, Cursor Violet text and a 1px violet underline. Long and short use the green or red tint version.
 
-- **Hero result.** The P&L at the scenario price. It is the largest figure on the screen, tinted green or red by outcome.
-- **Metric grid.** A label and a mono figure, with no icons or sparklines.
-- **Price map.** The one rich moment on the screen. It is a horizontal rail with:
-  - the entry, mark and scenario points;
-  - a hatched red zone past liquidation;
-  - a move bar colored by outcome.
+**Call buttons** (paper arena). Full-width with a 1px border and 12px padding, in weight 500 green (up) or red (down). Hover fills with Selected Row and a press scales to .98.
 
-  Labels near either end flip their anchor (`anchor-start` / `anchor-end`) so they never clip.
-- **Liquidation tick.** This is the signature. A 2px red vertical bar sits before every liquidation price: in metrics (`.metric.liq strong::before`), in the comparison table (`td.liq-cell::before`) and as the tall tick on the price map. Use it wherever liquidation appears and nowhere else.
+**Inputs.** Underline-only, 15px text, with the unit in Dim Ink on the right.
 
-## Motion
+**Navigation.** It sits in the header panel's top rule: `[R] Risk Calc  [P] Paper trade  …`. The current view reads Paper White.
 
-- There is one easing curve, `--ease`.
-- Transitions are only for color, background, border and shadow, at 160ms. A button press scales to .98 over 120ms.
-- Don't animate layout properties (`left`, `width`, `height`). The price map moves instantly as the slider drags.
-- Nothing moves on its own. The live feed dot is static.
-- `prefers-reduced-motion` is respected. Transitions are set only under `no-preference`.
-- `prefers-contrast: more` strengthens the hairlines and the muted text.
+**Tables.** Headers are Dim Ink at weight 400 and right-aligned, with text columns left-aligned. Rows show Hover Ink on hover, and the selected row gets Selected Row plus a violet `›` cursor column.
 
-## Voice
+**Wordmark.** "OMNIFI" drawn on a 5×7 pixel grid at 32px, in Paper White with the slash mark in Cursor Violet. It's flat and solid.
 
-- Use plain, specific labels: "Entry price", "Liquidation price", "P&L at scenario price".
-- Don't use exclamation marks, hype words or emoji.
-- Join meta with commas, not middle dots: "Long, 10×".
-- A disclaimer says what the tool is: "Planning tool, estimates only, no orders placed".
-- An error says what is wrong and how to fix it.
+**Network status.** `■ Solana Mainnet`, with an 8px green square that turns red when the RPC is unreachable. Latency and slot figures are Paper White and their labels Dim Ink.
 
-## Do's and don'ts
+**Info pop** (`[i]`). Dim Ink, turning Cursor Violet when open. It opens a bordered Ink Black box up to 440px wide with 12px padding and 13px text.
 
-| Do | Don't |
-|---|---|
-| Set every figure in Plex Mono with tabular numbers | Mix proportional and tabular figures in one column |
-| Keep mint for the primary action and focus | Use mint for a gain or as decoration |
-| Mark liquidation with the red tick | Add new red accents to signal importance |
-| Use shadcn variants and semantic tokens | Override component colors with raw hexes or `dark:` classes |
-| Space with `gap-*` on a 4px grid | Use `space-y-*` or one-off values like `mt-[13px]` |
-| Write sentence-case labels without periods | Use uppercase tracked eyebrows |
-| Use weights 400 and 500 | Use 600–700 for headings |
+## Do's and Don'ts
 
-## Responsive
+### Do:
+- **Do** give every action a `[k]` keycap in Cursor Violet (#ab9dff).
+- **Do** set every figure in the mono family with tabular numbers.
+- **Do** separate with hairlines (rgba(236, 236, 240, .16)) and dashed Rule Grey (#34343b) rules.
+- **Do** keep all spacing on the 4px grid: 8, 12, 16, 20 and 24px.
+- **Do** mark selection with Selected Row (#1c1c21), violet text and a 1px underline.
+- **Do** keep transitions to colour, background, border and transform at 160ms (120ms for a press) on `cubic-bezier(.22, 1, .36, 1)`, and only under `prefers-reduced-motion: no-preference`.
+- **Do** write plain lowercase labels joined with middle dots, such as "planning tool · estimates only · no orders placed", and name every data source.
 
-- Below 850px the panels stack in reading order: trade setup, result, chart, analysis.
-- Below 600px:
-  - the metric and scenario grids drop to two columns;
-  - the result amount drops to 40px;
-  - headers stack;
-  - the chart is 360px tall.
-- The price map keeps a minimum width of 520px and scrolls sideways rather than squashing its labels.
-- Text never goes below 12px.
+### Don't:
+- **Don't** use hue gradients, gradient borders (`border-image`), gradient text or glows.
+- **Don't** add a second accent hue. Links are Secondary Ink (#d6d6db), not cyan.
+- **Don't** fill a block with green or red, or use them as decoration.
+- **Don't** use yellow or amber for "coming soon" or other neutral states. Amber means stale or caution.
+- **Don't** use weights above 500, negative letter spacing below 20px, uppercase tracked labels or italics.
+- **Don't** round corners, apart from 2px swatches and circular dots.
+- **Don't** add shadows.
+- **Don't** use exclamation marks, hype words, emoji or trailing periods on labels.
+- **Don't** animate `left`, `width` or `height`, or loop motion on anything that isn't live.
 
-## Known gaps
+## Implementation notes
 
-- **Light theme.** It is defined but has not been reviewed visually since the shadcn conversion. Dropdown, select and popover open states haven't been checked either.
-- **Paper Trade.** `PaperTrade.jsx` is unmounted and still uses the older plain CSS controls (`.direction-switch`, `.input-wrap`, `.paper-*`). Convert it to shadcn when it returns.
-- **Panels.** They are plain `.panel` divs, not shadcn `Card`.
-- **Bundle size.** Base UI roughly doubled the JS bundle (about 173 KB gzipped).
-- **High-contrast borders.** The `prefers-contrast: more` rule still targets the removed `.leverage-stepper` and `.share-button` classes. The shadcn controls don't get the thicker borders yet.
-- **Advanced controls.** They are disabled placeholders behind a "Coming later" badge.
+- `src/terminal.css` holds the terminal theme. It sets the `--t-*` palette on `:root[data-theme^='terminal']` and remaps the base tokens (`--bg`, `--surface`, `--line`, `--text`, `--mint` and the rest) so legacy panels and shadcn controls follow it.
+- `src/styles.css` (the `legacy` layer) and `src/index.css` (Tailwind and the shadcn mapping) are the base layer underneath. Their old Plex/mint palette is never shown, because `App.jsx` always sets `data-theme` to `terminal-violet` or `terminal-mono`.
+- If this file and the code disagree, the code wins. Update this file.

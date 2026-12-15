@@ -55,6 +55,7 @@ export default function PerpMarkets({ asset, side }) {
   useEffect(() => {
     const onKey = event => {
       if (event.altKey || event.ctrlKey || event.metaKey || typing(event.target)) return;
+      if (event.key === 'j' || event.key === 'k') document.getElementById('panel-5')?.scrollIntoView({ block: 'nearest' });
       if (event.key === 'j') setSelected(i => Math.min(shown.length - 1, i + 1));
       if (event.key === 'k') setSelected(i => Math.max(0, i - 1));
       if (event.key === 'A' && rows.length > 7) setExpanded(open => !open);
@@ -88,7 +89,7 @@ export default function PerpMarkets({ asset, side }) {
             <td className="l"><span className="w">{row.venue}</span> <span className="d">{row.contract}</span></td>
             <td>{row.funding == null ? '—' : signed(row.funding, 6) + '%'}</td>
             <td className={row.cashFlow > 0 ? 'g' : row.cashFlow < 0 ? 'r' : 'd'}>{row.cashFlow == null ? '—' : row.cashFlow > 0 ? 'receives' : row.cashFlow < 0 ? 'pays' : 'flat'}</td>
-            <td className={row.basis == null ? 'd' : row.basis >= 0 ? 'g' : 'r'}>{row.basis == null ? '—' : signed(row.basis * 100, 2)}</td>
+            <td className={row.basis == null ? 'd' : undefined}>{row.basis == null ? '—' : signed(row.basis * 100, 2)}</td>
             <td>{usd(row.interest)}</td>
             <td>{usd(row.volume)}</td>
             <td className="d">{age(row.traded, now)}{!row.recent && ' · older'}</td>

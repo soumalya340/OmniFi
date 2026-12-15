@@ -9,7 +9,7 @@ import { createServer as createHttpServer } from 'node:http';
 test('OmniFi renders the calculator, paper calls and watchlist through Vite', async () => {
   const originalStorage = globalThis.localStorage;
   const originalLocation = globalThis.location;
-  let saved = { priceMode: 'manual' };
+  let saved = { priceMode: 'manual', entryMode: 'manual' };
   const paperHistory = { balance: 10005, calls: [
     { id: 'older', asset: 'SOL', direction: 'up', margin: 50, leverage: 2, entry: 50, exit: 50.5, openedAt: 1730000000000, settledAt: 1730000300000, status: 'settled', pnl: 0.9, reason: 'timer' },
     { id: 'newer', asset: 'ETH', direction: 'down', margin: 40, leverage: 3, entry: 3000, exit: 3010, openedAt: 1730100000000, settledAt: 1730100300000, status: 'settled', pnl: -0.4, reason: 'closed early' },
@@ -29,23 +29,26 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     const renderApp = () => renderToString(React.createElement(WalletContext.Provider,
       { value: { wallets: [], wallet: null, publicKey: null, connected: false } }, React.createElement(App)));
     const html = renderApp();
-    assert.match(html, /Position Planner/);
+    assert.match(html, /Result/);
     assert.match(html, /P&amp;L at scenario price/);
+    assert.match(html, /liquidation estimate/);
+    assert.doesNotMatch(html, />Wallet</);
     assert.match(html, /Leverage comparison/);
     assert.match(html, /Entry price mode/);
     assert.match(html, /Current price mode/);
     assert.match(html, /Scenario price slider/);
     assert.match(html, /Market chart/);
     assert.match(html, /BINANCE%3ASOLUSDC/);
-    for (const pair of ['SOL', 'HYPE', 'ZEC', 'BTC', 'ETH', 'SUI']) assert.match(html, new RegExp(`<option value="${pair}"[^>]*>${pair}-USD</option>`));
+    assert.match(html, /candles \+ liq/);
+    for (const pair of ['SOL', 'HYPE', 'ZEC', 'BTC', 'ETH', 'SUI']) assert.match(html, new RegExp(`<option value="${pair}"[^>]*>${pair}-USDC</option>`));
     assert.match(html, /<select id="field-symbol"/);
     assert.match(html, /open full chart/);
-    assert.match(html, /chart by TradingView/);
-    assert.ok(html.indexOf('Market chart') < html.indexOf('Trade setup'));
+    assert.ok(html.indexOf('Trade setup') < html.indexOf('Market chart'));
+    assert.ok(html.indexOf('Result') < html.indexOf('Market chart'));
     assert.match(html, /coming later/i);
     assert.match(html, /Increase leverage/);
     assert.doesNotMatch(html, /Leverage presets/);
-    assert.match(html, /href="#strategies"/);
+    assert.match(html, /href="#strategies\/SOL\?side=short&amp;lev=10&amp;margin=490"/);
     globalThis.location.hash = '#strategies';
     const tokens = renderApp().replaceAll('<!-- -->', '');
     assert.match(tokens, /Assets/);
@@ -80,6 +83,11 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.doesNotMatch(result, /Devnet|Testnet/);
     assert.match(result, /href="#watchlist"[^>]*><b>\[W\]<\/b> Watchlist/);
     assert.doesNotMatch(result, /LP management|href="#lp"/);
+    globalThis.location.hash = '#strategies/SOL?side=short&lev=10&margin=490';
+    const handoff = renderApp().replaceAll('<!-- -->', '');
+    assert.match(handoff, /From your Risk Calc plan: short 10× on SOL/);
+    assert.match(handoff, /paper-call-button down is-planned/);
+    assert.match(handoff, /id="paper-margin"[^>]*value="490"/);
     globalThis.location.hash = '#watchlist';
     const watchlist = renderApp().replaceAll('<!-- -->', '');
     assert.match(watchlist, /Add a pool/);
@@ -87,12 +95,14 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.match(watchlist, /Your watchlist is empty/);
     assert.match(watchlist, /aria-label="Pool address or GeckoTerminal link"/);
     globalThis.location.hash = '#lp/SOL-USDC';
-    assert.match(renderApp(), /Position Planner/);
+    assert.match(renderApp(), /P&amp;L at scenario price/);
     globalThis.location.hash = '#paper-trade';
     const removed = renderApp();
-    assert.match(removed, /Position Planner/);
+    assert.match(removed, /P&amp;L at scenario price/);
     assert.doesNotMatch(removed, /Enter arena|href="#paper-trade"/);
     globalThis.location.hash = '';
+    saved = {};
+    assert.match(renderApp(), /Waiting for a market quote/);
     saved = { entryMode: 'live', priceMode: 'live' };
     const waitingHtml = renderApp();
     assert.match(waitingHtml, /Live market source/);

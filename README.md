@@ -8,18 +8,17 @@ Use the terminal navigation at the top to switch views. Risk Calc opens by defau
 
 ### Set up a position
 
-1. Pick a pair from the dropdown in the **Go** panel (SOL-USD, HYPE-USD, ZEC-USD, BTC-USD, ETH-USD or SUI-USD), choose **Long** or **Short**, and enter the USDC margin you want to commit.
+1. Pick a pair from the dropdown at the top of **Trade setup** (SOL, HYPE, ZEC, BTC, ETH or SUI, quoted in the selected exchange's currency), choose **Long** or **Short**, and enter the USDC margin you want to commit. A first visit starts with the entry price following the live quote.
 2. Enter whole-number leverage or use **−** and **+** to adjust it one step at a time.
 3. Set **Entry** and **Current / test price** independently. Use a manual entry and live current price to follow an existing position. Use two manual prices to reproduce a scenario. If both fields are live, they follow the same quote.
 4. For live prices, select Binance (the asset's USDC market) or Coinbase (its USD market). The TradingView chart follows the selected asset and exchange and can open in a separate tab.
 
 ### Explore the outcome
 
-**Position Planner** shows the margin, position size and estimated liquidation level. The price ladder puts entry, current price, scenario and liquidation on the same scale.
+**Result** shows the P&L at your scenario price next to the estimated liquidation price and its distance from the current price, then the margin, position size and a margin-left bar. The price map puts entry, current price, scenario and liquidation on the same scale. If an input becomes invalid, the last valid result stays on screen, dimmed, with the fields to fix named above it.
 
-The scenario starts at the current price. Drag the slider, type a positive price, or select **−20%, −10%, 0%, +10% or +20%** relative to entry. Changing the scenario leaves the trade setup intact.
+The scenario starts at the current price. Drag the slider, type a positive price, or select **−10%, −5%, 0%, +5% or +10%** relative to entry. The arrow keys move it by 1% of entry, and **0** makes it follow the current price again. Changing the scenario leaves the trade setup intact.
 
-- **Your margin** shows how the move affects profit and loss (P&L) and return on the margin committed.
 - **Leverage comparison** holds margin and scenario price constant. Compare exposure, liquidation price, distance from the current price, P&L and return across leverage levels. **Liq. first** flags a position that reaches its estimated liquidation threshold before the modeled outcome.
 - **Target a liquidation price** works backward from a desired level. Enter a price below entry for a long or above entry for a short. OmniFi rounds the estimated leverage down to a whole number when the result falls within 1×–250×.
 
@@ -61,7 +60,7 @@ OmniFi saves trade inputs in browser local storage. **Copy trade link** includes
 
 ## Paper trade
 
-Open **Paper trade** from the navigation or Risk Calc's **Make a paper call** link.
+Open **Paper trade** from the navigation, or from Risk Calc's **Make a paper call** button, which carries over the pair, leverage (up to 30×) and margin and highlights the call that matches your side.
 
 1. **Pick an asset and duration.** The lobby shows six Hyperliquid perpetual markets. Choose a 5 or 15 minute call.
 2. **Make a call.** Set margin, leverage, stop loss and take profit, then choose up or down. The starting virtual balance is $10,000 and calls reserve margin until settled.
