@@ -29,6 +29,7 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     const renderApp = () => renderToString(React.createElement(WalletContext.Provider,
       { value: { wallets: [], wallet: null, publicKey: null, connected: false } }, React.createElement(App)));
     const html = renderApp();
+    assert.match(html, /Perp planner &amp; risk calculator/);
     assert.match(html, /Result/);
     assert.match(html, /P&amp;L at scenario price/);
     assert.match(html, /Estimated Liquidation Price/);
@@ -51,6 +52,7 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.match(html, /href="#strategies\/SOL\?side=short&amp;lev=10&amp;margin=490"/);
     globalThis.location.hash = '#strategies';
     const tokens = renderApp().replaceAll('<!-- -->', '');
+    assert.match(tokens, /Practice a price call with virtual money/);
     assert.match(tokens, /Assets/);
     assert.match(tokens, /enter arena/);
     for (const asset of ['SOL', 'SUI', 'ETH', 'BTC', 'HYPE', 'ZEC']) assert.ok(tokens.includes(` ${asset}</td>`));
@@ -90,10 +92,13 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.match(handoff, /id="paper-margin"[^>]*value="490"/);
     globalThis.location.hash = '#watchlist';
     const watchlist = renderApp().replaceAll('<!-- -->', '');
+    assert.match(watchlist, /Follow up to four liquidity pools in one place/);
     assert.match(watchlist, /Add a pool/);
     assert.match(watchlist, /0 \/ 4/);
     assert.match(watchlist, /Your watchlist is empty/);
     assert.match(watchlist, /aria-label="Pool address or GeckoTerminal link"/);
+    globalThis.location.hash = '#lp-toolkit';
+    assert.match(renderApp(), /A liquidity pool lets traders swap two tokens/);
     globalThis.location.hash = '#lp/SOL-USDC';
     assert.match(renderApp(), /P&amp;L at scenario price/);
     globalThis.location.hash = '#paper-trade';

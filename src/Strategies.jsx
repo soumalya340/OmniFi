@@ -260,6 +260,10 @@ export default function Strategies({ path = [], plan }) {
   });
 
   return <div className="paper-page">
+    <div className="t-intro">
+      <h1>Paper trade</h1>
+      <p>Practice a price call with virtual money. Pick an asset, decide whether it will rise or fall, and set your amount and time. Review the result in your trade history; no real funds or orders are involved.</p>
+    </div>
     <div className="paper-modes"><span className="w">paper trade</span><span className="d">· {history ? 'review your completed calls' : 'pick an asset, call it up or down'}</span><span className="paper-balance">available <strong>{amount(paper.balance)}</strong> USDC</span></div>
     <div className="paper-record"><span className="g">{stats.wins} wins</span><span className="r">{stats.losses} losses</span><span className="d">{stats.draws} draws</span><span className={stats.netPnl >= 0 ? 'g' : 'r'}>net {signed(stats.netPnl)}</span><span className="d">· {wallet && syncReady === wallet ? 'saved to Neon' : 'saved on this device'}</span></div>
     {wallet && signMessage && syncReady === 'local' && <button type="button" className="t-link" onClick={syncNow}>Sync paper trades to cloud</button>}

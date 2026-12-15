@@ -68,6 +68,9 @@
 /* ---------- shell ---------- */
 .t-app { min-height: 100vh; padding: 16px 24px 32px; background: var(--t-bg); color: var(--t-text); font: 14px/1.55 var(--t-mono); }
 .t-main { margin: 0; padding: 0; }
+.t-intro { max-width: 90ch; margin: 24px 0 20px; padding-left: 16px; border-left: 2px solid var(--t-key); }
+.t-intro h1 { margin: 0 0 4px; font-size: 18px; line-height: 1.4; }
+.t-intro p { margin: 0; color: var(--t-dim); }
 
 /* ---------- box-drawn panel ---------- */
 .t-panel { position: relative; min-width: 0; margin-top: 16px; padding: 24px 20px 20px; border: 1px solid var(--t-line); background: transparent; }
@@ -282,7 +285,7 @@
 
 /* ---------- [i] info button ---------- */
 .t-info { position: relative; display: inline-flex; margin-left: -12px; }
-:is(.toolkit-heading, .hero h1) .t-info { margin-left: 8px; font-size: 14px; font-weight: 400; vertical-align: middle; }
+:is(.toolkit-heading, .hero h1, .t-intro h1) .t-info { margin-left: 8px; font-size: 14px; font-weight: 400; vertical-align: middle; }
 .t-info-pop.is-right { left: auto; right: 0; }
 .t-info-btn { padding: 0 2px; border: 0; background: none; color: var(--t-key); font: inherit; cursor: pointer; }
 .t-info-btn { margin: -11px -4px; padding: 11px 6px; color: var(--t-cyan); }
@@ -394,7 +397,8 @@
   .t-opt, .t-btn, .t-info-btn, .t-link { min-height: 44px; min-width: 44px; }
   .t-frames { gap: 0; }
   .t-nav b { display: none; }
-  .t-sel, .t-fld input, .t-fld { min-height: 44px; }
+  .t-sel, .t-fld input, .t-fld, .t-lev-v input { min-height: 44px; }
+  .t-lev-v input { min-width: 44px; }
   .t-range { height: 44px; }
   .t-hdr .wallet-btn { width: 44px; height: 44px; }
   .t-note a, .t-go a, .t-nav-count { padding-block: 12px; }

@@ -140,6 +140,10 @@ export default function Watchlist() {
   }));
 
   return <div className="wl">
+    <div className="t-intro">
+      <h1>Pool watchlist</h1>
+      <p>Follow up to four liquidity pools in one place. Add a pool link or address to compare liquidity, trading activity, estimated fees, and the last seven days of volume. Your list stays in this browser.</p>
+    </div>
     <section className="t-panel" id="panel-1" aria-labelledby="wl-add-title">
       <div className="t-ttl"><h2 id="wl-add-title"><b className="k">[1]</b> Add a pool</h2><InfoButton label="Add a pool">Watch up to 4 pools from any chain GeckoTerminal covers. Paste a GeckoTerminal pool link, which sets the network for you, or a pool address with the network chosen. You can also press <b className="k">+ watch</b> on a pool in the LP Toolkit. The list is saved in this browser.</InfoButton><span className="d">any chain on GeckoTerminal</span></div>
       <div className="t-ttl-r"><span className={list.length >= MAX_POOLS ? 'y' : ''}>{list.length} / {MAX_POOLS}</span> slots</div>

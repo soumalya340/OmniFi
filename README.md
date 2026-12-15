@@ -15,7 +15,7 @@ Use the terminal navigation at the top to switch views. Risk Calc opens by defau
 
 ### Explore the outcome
 
-**Result** shows the P&L at your scenario price next to the estimated liquidation price and its distance from the current price, then the margin, position size and a margin-left bar. The price map puts entry, current price, scenario and liquidation on the same scale. If an input becomes invalid, the last valid result stays on screen, dimmed, with the fields to fix named above it.
+**Result** shows the P&L at your scenario price next to the estimated liquidation price and its distance from the current price, then the margin, position size and a margin-left bar. The price map puts entry, current price, scenario and liquidation on the same scale. If an input becomes invalid, the last valid result stays on screen, dimmed, and the Result title reads "last valid result" while the field shows what to fix. With a live entry the scenario starts 5% against your side, so the first result shows a real loss or gain. **0** follows the current price again. A live entry locks at the first quote so your plan holds still; use **follow live** to let it drift. On phones a bar keeps P&L and liquidation in view while you edit the setup, and the chart, news and funding sit in a collapsible **market context** group.
 
 The scenario starts at the current price. Drag the slider, type a positive price, or select **−10%, −5%, 0%, +5% or +10%** relative to entry. The arrow keys move it by 1% of entry, and **0** makes it follow the current price again. Changing the scenario leaves the trade setup intact.
 
@@ -34,7 +34,7 @@ The scenario starts at the current price. Drag the slider, type a positive price
 
 For example, a long with 100 USDC margin at 5× controls 500 USDC. At an entry price of 100 USDC, that buys exposure to five units. A scenario price of 102 produces a 10 USDC gain, or 10% on margin. A short with the same inputs loses 10 USDC.
 
-Liquidation assumes isolated margin and 0.5% maintenance. Exchange risk tiers, mark prices and partial liquidation rules can change the actual threshold. **Advanced controls** are disabled. Take profit, stop loss, fees, funding and slippage have no effect on Risk Calc results.
+Liquidation assumes isolated margin and 0.5% maintenance. Exchange risk tiers, mark prices and partial liquidation rules can change the actual threshold. Take profit, stop loss, fees, funding and slippage have no effect on Risk Calc results.
 
 ### Market view and move context
 
@@ -105,7 +105,7 @@ Copy `.env.example` to `.env` and set the variables you need. Restart Vite after
 | --- | --- |
 | `COINGECKO_API_KEY` | Server-side CoinGecko Pro key. Also accepts `COINGECKO_PRO_API_KEY`. |
 | `COINGECKO_DEMO_API_KEY` | Server-side Demo key as an alternative to Pro |
-| `SOLANA_MAINNET_RPC_URL` | Optional server-side mainnet RPC for the header's slot and latency reading. Defaults to `https://api.mainnet-beta.solana.com`, which only accepts server requests. |
+| `SOLANA_MAINNET_RPC_URL` | Optional server-side mainnet RPC for the header's latency reading. Defaults to `https://api.mainnet-beta.solana.com`, which only accepts server requests. |
 | `VITE_SOLANA_RPC_URL` | Browser-visible Solana mainnet RPC endpoint. Defaults to `https://api.mainnet-beta.solana.com`. OmniFi runs on mainnet only, so a devnet or testnet URL is ignored. |
 
 Keep CoinGecko keys on the server. Never give them a `VITE_` prefix or include them in client code.

@@ -378,7 +378,10 @@ function App() {
 
     <main className="t-main">
       {view === 'strategies' ? <Strategies path={path} plan={plan} /> : view === 'watchlist' ? <Watchlist /> : view === 'lp-toolkit' ? <LpToolkit /> : <>
-      <h1 className="t-sr">Risk Calc</h1>
+      <div className="t-intro">
+        <h1>Perp planner &amp; risk calculator</h1>
+        <p>New to perps? A perpetual futures trade lets you take a leveraged position on a price rising or falling. Enter your margin, leverage, entry, and closing price to see the estimated profit or loss and liquidation level. This planner places no orders.</p>
+      </div>
       <div className="t-sr" role="status" aria-live="polite">{announce}</div>
       <div className="t-grid t-g-setup">
         <Panel id="panel-1" title={<h2 id="ticket-title"><K>1</K> Trade setup</h2>} aria-labelledby="ticket-title" infoLabel="Trade setup"

@@ -180,7 +180,7 @@ Weights are 400 and 500 only. Hierarchy comes from size and ink: Paper White, th
 
 - The shell fills the window with 16px 24px padding (16px 12px under 760px). It's desktop-first and keeps full width.
 - Panels stack 16px apart, and grid gaps are 16px. Rows of two use `1fr 1fr`. Trade setup uses `minmax(360px, .85fr) 1.6fr`.
-- Risk Calc reads in task order: [1] Trade setup and [2] Result come first, so the answer sits in the first viewport. [3] Market chart, [4] the move note, [5] funding, [6] leverage comparison, [7] target liquidation and [8] how it works follow. Panel numbers match the `1`–`8` jump keys.
+- Risk Calc reads in task order: [1] Trade setup and [2] Result come first, so the answer sits in the first viewport. [3] Leverage comparison, [4] Target a liquidation price and [5] How it works follow. [6] Market chart, [7] the move note and [8] Perp funding sit in a collapsible market-context group (closed by default on phones). Panel numbers match the `1`–`8` jump keys; 6–8 open the group first.
 - Panel padding is 24px at the top (clearing the title in the rule), 20px at the sides and 20px at the bottom.
 - Rows inside panels are 12px apart. Section breaks are 16px dashed rules. Stat rows are split by dashed rules with 12px vertical padding.
 - Table cells are 4px 12px with a 24px line height. Header cells are 8px 12px.
@@ -203,7 +203,7 @@ Inputs are underline-only fields: a 1px dashed Rule Grey bottom border that turn
 
 **Panel.** A ruled box with its title in the top border. A hairline border on Ink Black, square corners and 24/20/20 padding. The title strip (`.t-ttl`) reads `[n] Title [i]`, with an optional right-side label (`.t-ttl-r`) in Dim Ink.
 
-**Keycap.** The signature. `[k]` in Cursor Violet (`.k`) before every action label in the nav, panel titles, links and buttons. Field labels are Dim Ink, never violet. Labels next to keys use Dim Ink in the nav and turn Paper White on hover or when current. Keycap hints are hidden on touch devices.
+**Keycap.** The signature. `[k]` in Cursor Violet (`.k`) before every action label in the nav, panel titles, links and buttons. Field labels are Dim Ink, never violet. Labels next to keys use Dim Ink in the nav and turn Paper White on hover or when current. Keycap hints are Cursor Violet, hidden from screen readers where they sit inside a button or label, and hidden on touch devices.
 
 **Primary button.** The one decisive action on a view, such as "enter arena". A Cursor Violet fill with Ink Black text at weight 500, 8px 16px padding and square corners. On hover the fill lightens 14% toward white; on press it scales to .98.
 
@@ -221,7 +221,7 @@ Inputs are underline-only fields: a 1px dashed Rule Grey bottom border that turn
 
 **Wordmark.** "OMNIFI" drawn on a 5×7 pixel grid at 32px, in Paper White with the slash mark in Cursor Violet. It's flat and solid.
 
-**Network status.** `■ Solana Mainnet`, with an 8px green square that turns red when the RPC is unreachable. Latency and slot figures are Paper White and their labels Dim Ink.
+**Network status.** `■ Solana Mainnet`, with an 8px green square that turns red when the RPC is unreachable. The latency figure is Paper White and its label Dim Ink.
 
 **Info pop** (`[i]`). Dim Ink, turning Cursor Violet when open. It opens a bordered Ink Black box up to 440px wide with 12px padding and 13px text.
 
