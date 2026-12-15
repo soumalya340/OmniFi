@@ -148,7 +148,7 @@ export function regret(run, bars, pool, config) {
   });
 }
 
-export function underwrite(run, position, pool, bars, config) {
+export function underwrite(run, position, pool, bars, config, authorities) {
   const capital = position.deposit;
   const required = Math.max(0, -run.divergence) + run.costs + capital * config.buffer;
   const stressed = Math.min(...run.points.map(pt => (pt.value - pt.hold) / capital));
@@ -159,11 +159,12 @@ export function underwrite(run, position, pool, bars, config) {
     ['Range stability', run.active >= .7, 'At least 70% of closes inside'],
     ['Fee coverage', run.fees >= required, 'Covers divergence, costs and buffer'],
     ['Trading activity', volume.length ? volume.filter(b => b.volume > 0).length >= .8 * bars.length : null, 'Volume in at least 80% of hours'],
-    ['Token risk', null, 'Holder concentration and token controls unverified'],
+    ['Token controls', authorities ? !authorities.some(row => row.freeze || row.mint) : null,
+      authorities ? authorities.map(row => row.symbol + ' · ' + ([row.freeze && 'freeze', row.mint && 'mint'].filter(Boolean).join(' + ') || 'no authorities')).join(' / ') : 'Token authorities unverified'],
     ['Downside vs hold', stressed >= -config.tolerance, 'Worst observed shortfall within tolerance'],
   ];
   const decision = !checks[1][1] ? 'Insufficient history' : !checks[3][1] || !checks[6][1] ? 'Rejected'
-    : checks.some(c => c[1] === false) ? 'Revise range' : 'Passes modeled checks';
+    : checks.some(c => c[1] === false) ? 'Review risks' : 'Passes modeled checks';
   return { checks, required, stressed, decision };
 }
 

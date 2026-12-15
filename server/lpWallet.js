@@ -43,3 +43,38 @@ async function request(env, fetchImpl, method, params) {
   if (!response.ok) throw Error();
   return (await response.json()).result.value;
 }
+
+export async function mintCheck(pair, env, fetchImpl) {
+  const rows = await request(env, fetchImpl, 'getMultipleAccounts',
+    [[pair.baseMint, pair.quoteMint], { encoding: 'jsonParsed' }]);
+  return rows.map((row, i) => {
+    const info = row?.data?.parsed?.info;
+    if (!info?.isInitialized) throw Error();
+    return { symbol: i ? pair.quote : pair.base, freeze: !!info.freezeAuthority, mint: !!info.mintAuthority };
+  });
+}
+
+// Raydium CLMM packed PoolState after the discriminator, bump and seven public keys.
+export function rayPool(pair, info, account) {
+  if (account?.owner !== 'CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK') return null;
+  const data = Buffer.from(account.data[0], 'base64');
+  if (data.length < 253) return null;
+  const mints = [73,105].map(i => new PublicKey(data.subarray(i,i+32)).toBase58());
+  if (!mints.includes(pair.baseMint) || !mints.includes(pair.quoteMint)) return null;
+  const liquidity = Number(data.readBigUInt64LE(237) + (data.readBigUInt64LE(245) << 64n)) / 10 ** ((data[233]+data[234])/2);
+  const protocol = (Number(info.config.protocolFeeRate) + Number(info.config.fundFeeRate)) / 1e6;
+  const fees = Number(info.day.volumeFee);
+  if (!(liquidity > 0 && protocol >= 0 && protocol < 1 && Number.isFinite(fees) && fees >= 0)) return null;
+  return { venue: 'Raydium', address: info.id, fee: Number(info.config.tradeFeeRate) / 1e6, liquidity, protocol, fees };
+}
+
+export async function raydiumPools(pair, env, fetchImpl) {
+  const params = new URLSearchParams({ mint1: pair.baseMint, mint2: pair.quoteMint, poolType: 'concentrated',
+    poolSortField: 'liquidity', sortType: 'desc', pageSize: 5, page: 1 });
+  const res = await fetchImpl('https://api-v3.raydium.io/pools/info/mint?' + params, { signal: AbortSignal.timeout(9000) });
+  if (!res.ok) throw Error();
+  const pools = (await res.json()).data.data.filter(p => p.tvl >= 10000 && !p.hasDynamicFee && p.config?.tradeFeeRate > 0);
+  if (!pools.length) return [];
+  const rows = await request(env, fetchImpl, 'getMultipleAccounts', [pools.map(p => p.id), { encoding: 'base64' }]);
+  return rows.map((row, i) => rayPool(pair, pools[i], row)).filter(Boolean);
+}

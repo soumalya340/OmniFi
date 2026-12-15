@@ -1,6 +1,6 @@
 import { LP_PAIRS } from '../src/lp.js';
 import { coingecko } from './coingecko.js';
-import { walletPositions } from './lpWallet.js';
+import { mintCheck, raydiumPools, walletPositions } from './lpWallet.js';
 
 const HOUR = 3600;
 const mint = row => row?.data?.id?.replace(/^solana_/, '');
@@ -50,8 +50,8 @@ export function swaps(data, pair) {
 export async function lpResponse(url, env = process.env, fetchImpl = fetch) {
   const { type, pair: id, address } = Object.fromEntries(new URL(url, 'http://localhost').searchParams);
   const pair = LP_PAIRS.find(p => p.id === id);
-  if (!pair || !['pools', 'history', 'flow', 'wallet'].includes(type)
-      || (type !== 'pools' && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address || '')))
+  if (!pair || !['pools', 'history', 'flow', 'wallet', 'raydium', 'risk'].includes(type)
+      || (['history','flow','wallet'].includes(type) && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address || '')))
     return Response.json({ error: 'Invalid pair or address' }, { status: 400 });
   const load = async (path, params) => {
     const network = '/networks/solana/' + path;
@@ -69,6 +69,8 @@ export async function lpResponse(url, env = process.env, fetchImpl = fetch) {
       return Response.json(positions, { headers: { 'Cache-Control': 'private, no-store' } });
     }
     let data;
+    if (type === 'risk') data = await mintCheck(pair, env, fetchImpl);
+    if (type === 'raydium') data = await raydiumPools(pair, env, fetchImpl);
     if (type === 'history') data = await poolHistory(load, address, pair);
     if (type === 'pools') data = matchingPools(await load(`tokens/${pair.baseMint}/pools`, { include: 'dex' }), pair);
     if (type === 'flow') data = swaps(await load(`pools/${address}/trades`, {}), pair);

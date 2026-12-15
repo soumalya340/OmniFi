@@ -122,7 +122,7 @@ function Planner({ pair, address }) {
   const [config, setConfig] = useState(defaults);
   const [records, setRecords] = useState('');
   const history = useLpHistory(pair, address);
-  const venues = useFeed(tab === 'Rotation' ? lpUrl('pools', pair) : null, json);
+  const venues = useFeed(['Rotation','FlowLens'].includes(tab) ? lpUrl('pools', pair) : null, json);
   const closes = history.result?.bars.slice(-720).map(b => b.close) ?? (history.error ? [] : null);
   const pool = pools?.find(item => item.address === address);
   const [deposit, setDeposit] = useState('1000');
@@ -138,10 +138,14 @@ function Planner({ pair, address }) {
       : pools ? <p>This pool is not available. It may have dropped below $10K in liquidity.</p> : <p role="status">Loading pool…</p>}
   </header>;
 
-  const position = openPosition(Number(deposit), pool.price, Number(lower), Number(upper));
+  const candidate = openPosition(Number(deposit), pool.price, Number(lower), Number(upper));
+  const position = candidate && candidate.deposit >= .01 && candidate.deposit <= 1e12
+    && candidate.lower > 1e-10 && candidate.upper < 1e15 && candidate.upper / candidate.lower >= 1.00000001 ? candidate : null;
   const fees = position && estimateFees(position, pool);
   const inRange = position && closes?.length ? timeInRange(closes, position.lower, position.upper) : null;
-  const rangeError = !position && Number(deposit) > 0 ? 'Set a minimum price above zero and below the maximum.' : null;
+  const rangeError = !position && Number(deposit) > 0
+    ? candidate ? 'Check the principal and range. Use $0.01 to $1 trillion and distinct, practical price bounds.' : 'Set a minimum price above zero and below the maximum.'
+    : null;
   return <>
     <header className="hero">
       {back}

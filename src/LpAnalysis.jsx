@@ -62,8 +62,9 @@ export function Controls({ config: c, setConfig, tab }) {
   </div>;
 }
 
-function Plan({ run, position, pool, bars, config }) {
-  const report = underwrite(run, position, pool, bars, config);
+function Plan({ run, position, pool, bars, config, pair }) {
+  const risk = useFeed(lpUrl('risk', pair), json);
+  const report = underwrite(run, position, pool, bars, config, risk.result);
   const gap = run.fees - report.required;
   return <>
     <div className="lp-verdict"><div><small>Fee coverage · {RULES[config.rule]}</small><h2>{report.decision}</h2></div>
@@ -75,6 +76,7 @@ function Plan({ run, position, pool, bars, config }) {
     <details open><summary>Seven risk checks</summary>
       <ul className="lp-checks">{report.checks.map(([label, pass, note]) => <li key={label}><b>{label}</b><span>{note}</span>
         <span className={pass === null ? '' : pass ? 'positive' : 'negative'}>{pass === null ? 'Unknown' : pass ? 'Pass' : 'Fail'}</span></li>)}</ul>
+      <p>Token controls flag retained mint or freeze authority, including on stablecoins. Holder concentration and other controls remain unverified.</p>
     </details>
     <h2>Compare centered ranges</h2>
     <Grid headings={['Width', 'Net P&L', 'vs hold', 'Fees', 'In range', 'Drawdown']} rows={[2, 5, 10, 20].map(w => {
@@ -190,6 +192,7 @@ function Records({ records, setRecords, bars, pool, config }) {
         [r.start,money(r.inventory),money(r.divergence),money(r.fees),money(r.rewards),money(-r.cost),money(r.pnl)])} />
       <p>Each hold uses the entry mix implied by that interval’s range and opening price. Consecutive rows compare recorded P&L before incentives with keeping the prior range on the same capital.</p>
       {event && <>
+        <p>Execution costs used {total('fees') > 0 ? pct(total('cost') / total('fees')) + ' of recorded fees' : money(total('cost'))} across these intervals. {total('rewards') > total('fees') && 'Incentives exceeded trading fees.'}</p>
         <p>{decisions.filter(r => r.delta > 0).length} of {decisions.length} recorded changes beat modeled waiting. Best {money(decisions[0].delta)} · worst {money(decisions.at(-1).delta)}.</p>
         <label className="lp-event">Recorded change<select value={decisions.indexOf(event)} onChange={e => setSelected(+e.target.value)}>
           {decisions.map((r,i) => <option key={i} value={i}>{r.start} · {money(r.delta)} vs wait</option>)}
@@ -222,7 +225,34 @@ async function loadFlow(url, signal) {
   return { trades, minutes: minutes.filter(row => row[6] < Date.now()) };
 }
 
-export function Flow({ pair, pool }) {
+async function comparePools(urls, signal) {
+  const rows = await Promise.allSettled(urls.split('|').map(url => json(url, signal)));
+  return rows.map(row => row.status === 'fulfilled' ? row.value : null);
+}
+
+function FlowRanking({ pair, pools, pool, trades, minutes }) {
+  const [active, setActive] = useState(false);
+  const others = pools.filter(p => p.address !== pool.address).slice(0, 3);
+  const urls = others.map(p => lpUrl('flow', pair, p.address)).join('|');
+  const { result } = useFeed(active && urls, comparePools, 60000);
+  if (!others.length) return null;
+  if (!active) return <Button className="justify-self-start" variant="outline" onClick={() => setActive(true)}>Compare Orca flow</Button>;
+  if (!result) return <p role="status">Checking comparable swaps…</p>;
+  const rankings = [pool, ...others].map((p,i) => {
+    const sample = i ? result[i-1] : trades;
+    const fee = p.fee * (1-p.protocol);
+    const mark = flowStats(sample || [], minutes, fee).marks[1];
+    return { ...mark, pool:p, score:mark.count >= 10 ? mark.after : null };
+  }).sort((a,b) => (b.score ?? -Infinity) - (a.score ?? -Infinity));
+  return <>
+    <h2>Five-minute flow comparison</h2>
+    <Grid headings={['Pool','Matched swaps','Markout','After LP fee']} rows={rankings.map(r =>
+      [<a href={`#lp/${pair.id}/${r.pool.address}`}>{tier(r.pool)} · {r.pool.address.slice(0,5)}</a>,r.count,bps(r.bps),bps(r.score)])} />
+    <p>Compares the current pool with up to three other Orca pools by TVL. Ranking requires ten matched swaps per pool. Sample periods may differ.</p>
+  </>;
+}
+
+function Flow({ pair, pool, pools, venues }) {
   const url = lpUrl('flow', pair, pool.address) + '|https://data-api.binance.vision/api/v3/klines?symbol=' + pair.binance + 'USDT&interval=1m&limit=1000';
   const { result, error, retry } = useFeed(url, loadFlow, 60000);
   if (error) return <p>Recent swaps unavailable. <Button onClick={retry}>Retry</Button></p>;
@@ -231,6 +261,7 @@ export function Flow({ pair, pool }) {
   const { trades, minutes } = result;
   const fee = pool.fee * (1 - pool.protocol);
   const stats = flowStats(trades, minutes, fee);
+  const largest = Math.max(...trades.map(t => t.value));
   return <>
     <h2>FlowLens · {trades.length} recent swaps</h2>
     <Stats items={{ 'Buy volume': money(stats.buys), 'Sell volume': money(stats.total - stats.buys),
@@ -239,13 +270,17 @@ export function Flow({ pair, pool }) {
       [m.delay + ' min', m.count, bps(m.bps), bps(fee * 10000), bps(m.after)])} />
     {stats.marks.some(m => m.after < 0) && <p className="lp-warning">Adverse price moves exceeded the modeled fee at one or more horizons.</p>}
     <p>Volume-weighted change from each pool execution to the first Binance {pair.binance}/USDT minute close at or after the horizon. Positive means favorable to the LP. Includes only matched swaps. Stablecoins are treated at par. Thin samples and venue price gaps can distort the result.</p>
+    {largest > stats.total * .25 && <p className="lp-warning">One swap represents {pct(largest / stats.total)} of sampled volume.</p>}
     <p>Last swap {stamp(trades[0].time)} · refreshes every minute. A dash means the horizon has not elapsed or no matching reference was available.</p>
+    <FlowRanking {...{pair, pools, pool, trades, minutes}} />
+    <VenueList venues={venues} pools={pools} pair={pair} reference={pool.price} />
   </>;
 }
 
 function Rotation({ pools, pool, position, bars, config, pair, venues }) {
   const days = (bars.length - 1) / 24;
-  const results = pools.map(p => {
+  const ray = useFeed(lpUrl('raydium', pair), json);
+  const results = [...pools, ...(ray.result || [])].map(p => {
     // Same price path for every venue, using each pool's own constant 24h fee run rate.
     const run = replay(bars.map(({ close, time }) => ({ close, time })), position, p, config);
     const cost = p.address === pool.address ? 0 : config.migration + position.deposit * config.cost;
@@ -255,28 +290,32 @@ function Rotation({ pools, pool, position, bars, config, pair, venues }) {
   results.sort((a,b) => b.net - a.net);
   const best = results[0];
   return <>
-    <h2>{best.net <= current.net ? 'Staying put ranks first' : tier(best.pool) + ' leads by ' + money(best.net - current.net)}</h2>
-    <Grid headings={['Orca pool', 'Net P&L', 'Drawdown', 'Migration', 'Break-even']} rows={results.map(row => {
+    <h2>{best.net <= current.net ? 'Staying put ranks first' : (best.pool.venue || 'Orca') + ' ' + tier(best.pool) + ' leads by ' + money(best.net - current.net)}</h2>
+    <Grid headings={['Pool', 'Net P&L', 'Drawdown', 'Migration', 'Break-even']} rows={results.map(row => {
       const gain = row.run.pnl - current.run.pnl;
-      return [<a href={`#lp/${pair.id}/${row.pool.address}`}>{tier(row.pool)} · {row.pool.address.slice(0,5)}{row === current ? ' (current)' : ''}</a>,
+      const label = (row.pool.venue || 'Orca') + ' ' + tier(row.pool) + ' · ' + row.pool.address.slice(0,5);
+      return [row.pool.venue ? <a href={`https://www.geckoterminal.com/solana/pools/${row.pool.address}`} target="_blank" rel="noreferrer">{label} ↗</a> :
+        <a href={`#lp/${pair.id}/${row.pool.address}`}>{label}{row === current ? ' (current)' : ''}</a>,
         money(row.net), pct(row.run.drawdown), money(row.cost), gain > 0 ? Math.ceil(row.cost * days / gain) + ' days' : '—'];
     })} />
+    {ray.error ? <p>Raydium liquidity unavailable. <Button variant="outline" onClick={ray.retry}>Retry</Button></p> :
+      !ray.result ? <p>Checking Raydium concentrated pools…</p> : !ray.result.length && <p>No eligible fixed-fee Raydium pools found.</p>}
     <p>Same rule and price path across pools. Each uses its own current liquidity and flat 24-hour fee rate. Migration deducts the entered fixed cost plus one execution charge for swaps and slippage. Break-even assumes the daily advantage repeats. Drawdown excludes migration.</p>
     <VenueList venues={venues} pools={pools} pair={pair} />
   </>;
 }
 
-export function VenueList({ venues, pools, pair, search = '' }) {
+export function VenueList({ venues, pools, pair, search = '', reference }) {
   if (venues.error) return <p>CoinGecko discovery unavailable. <Button variant="outline" onClick={venues.retry}>Retry</Button></p>;
   if (!venues.result) return <p>Checking CoinGecko pools…</p>;
   const rows = venues.result.filter(v => (v.dex + ' ' + v.address + ' ' + pair.id).toLowerCase().includes(search));
   if (!rows.length) return <p>No matching pair in CoinGecko’s top pool sample.</p>;
   return <>
     <h2>CoinGecko · same-pair venues</h2>
-    <Grid headings={['Venue', 'Price', 'Liquidity', '24h volume']} rows={rows.map(v => {
+    <Grid headings={['Venue', 'Price', ...(reference ? ['vs current pool'] : []), 'Liquidity', '24h volume']} rows={rows.map(v => {
       const local = pools?.some(p => p.address === v.address);
       return [<a href={local ? `#lp/${pair.id}/${v.address}` : `https://www.geckoterminal.com/solana/pools/${v.address}`}
-        target={local ? undefined : '_blank'} rel="noreferrer">{v.dex} · {v.address.slice(0,5)}{local ? '' : ' ↗'}</a>, money(v.price), money(v.tvl), money(v.volume)];
+        target={local ? undefined : '_blank'} rel="noreferrer">{v.dex} · {v.address.slice(0,5)}{local ? '' : ' ↗'}</a>, money(v.price), ...(reference ? [v.price > 0 ? pct(v.price / reference - 1) : '—'] : []), money(v.tvl), money(v.volume)];
     })} />
     <p>Matched by both token mints. External pools without verified active liquidity open in GeckoTerminal and are excluded from simulations.</p>
   </>;

@@ -72,23 +72,34 @@ URLs follow the flow: `#strategies/SOL/perps/bollinger/15m` opens a specific set
 
 ## LP management
 
-Plan a concentrated-liquidity position on an [Orca Whirlpool](https://www.orca.so/pools) before you open it.
+Open **LP management** (`#lp`) and choose SOL/USDC, SOL/USDT, cbBTC/USDC or whETH/USDC. Filter by pool address or fee tier. The Orca list shows up to ten pools with at least $10,000 TVL. The CoinGecko section matches both mints against the top pools for the base token. Each Orca planner has a link such as `#lp/SOL-USDC/<pool address>`.
 
-1. **Pick a pool.** Choose **SOL/USDC**, **SOL/USDT**, **cbBTC/USDC** or **whETH/USDC**. The table lists Orca pools with at least $10K TVL, showing fee tier, price, TVL, 24-hour volume and fees, and fee APR: the last 24 hours of fees over TVL, annualized.
-2. **Set the position.** Enter a deposit, then choose a preset range (±1%, ±2.5%, ±5%, ±10% or ±25% around the current price) or type your own minimum and maximum prices.
+Enter the current value of the principal and choose relative or fixed bounds. Relative presets move with the live pool price. Editing either bound locks both prices. **Import an Orca position** reads individual, nonempty position NFTs at a public mainnet wallet address for the selected pool. The lookup sends the public address to the server and RPC provider. It requires no signature. It imports a snapshot of principal and ticks. It excludes position bundles, uncollected rewards, accrued fees and historical transactions.
 
-The planner shows:
+| Tool | What to inspect |
+| --- | --- |
+| Plan | Fee floor, risk buffer, downside against holding, seven checks, centered range comparisons, deposit split and scenarios. |
+| Manage | Current inventory and consecutive closes outside the range. Compare waiting, recentering, widening or withdrawing to cash over 1, 3, 7 or 14 days. |
+| Review | Inventory changes, divergence, fees, incentives, costs, net return and the cost of rebalancing compared with waiting. |
+| RangeLab | Fixed, immediate, delayed, periodic, volatility and fee-triggered rules on the same price path. Select a rule, then a dot on the chart for a replay. |
+| FlowLens | Recent swaps, directional volume and size distribution. The LP markout measures subsequent price moves at 1, 5 and 60 minutes using Binance minute closes. Unmatched trades are omitted from each markout. |
+| Rotation | Apply one rule to Orca and eligible fixed-fee Raydium CLMM pools. Compare migration charges, drawdowns and estimated break-even days. |
 
-- **Token split:** how much of each token to deposit, the split by value, and capital efficiency compared with a full-range position.
-- **Estimated fee APR:** your share of the pool's active liquidity at today's price, applied to the last 24 hours of fees. It assumes volume and other LPs stay the same and the price stays in range. Out of range, the position holds one token and earns nothing.
-- **Time in range:** the share of the last 30 days of hourly Binance USDT closes that fell inside your range, as a stand-in for the pool price.
-- **Value curve and scenarios:** position value against holding the deposited tokens across prices, with impermanent loss at moves from −20% to +20%.
+### How the replay works
 
-Rewards, rebalancing, transaction costs and rent are excluded. Each pool has its own URL, such as `#lp/SOL-USDC/<pool address>`.
+The simulator uses up to 90 days of completed hourly pool candles. Each run maps the chosen bounds relative to the first close. It tracks the same initial tokens as the hold benchmark. Rebalancing deploys the remaining capital after the configured cost. Scheduled compounding applies that rate to reinvested fees. Uninvested fees are held in cash. Fee estimates use hourly volume, the current fee tier, the protocol deduction and the position’s fraction of current active liquidity. Change the fee estimate to check sensitivity. The pool list displays gross annualized 24-hour fees over TVL.
+
+Manage replays overlapping daily starts scaled to today’s price. Actions use the same starting principal and one change at most. The decision ranking compares median outcomes subject to a historical 10th-percentile loss limit. Recovery time uses fee income alone. The event replay compares alternatives through the next reset or final close without additional resets or scheduled compounding. Summed shortfalls are local comparisons and do not compound. Rotation applies each venue’s own constant 24-hour fee pace to the same price path.
+
+All results are estimates. Today's liquidity, fee tier and token authorities can differ from historical conditions. The model assumes stablecoin parity and excludes intrahour crossings, actual tick distributions, rent and taxes. Authority checks do not assess holder concentration. Active pools introduce survivorship bias.
+
+### Recorded position review
+
+Under **Review → Review my recorded position**, paste one comma-separated row per holding interval in UTC order, without a header. Use `YYYY-MM-DDTHH` for each time or `open` for the final end. Each row contains start, end, starting principal, minimum price, maximum price, ending inventory value, fees, incentives and costs. Use USD, exclude external transfers and keep fees, incentives and costs separate from inventory. Adjacent intervals allow the app to compare a recorded change with retaining the previous range. Entries stay in memory while you remain on that pool.
 
 ## Market data and connectivity
 
-- **LP management** reads pools from Orca's public API (`api.orca.so`) every minute and hourly closes from Binance's public market-data API, both directly from the browser with no key.
+- **LP management** reads Orca pools every minute. The server uses the configured CoinGecko key or GeckoTerminal for discovery, history and trades. Binance USDT closes and a flat fee estimate provide a fallback if pool history fails. Solana reads use the public mainnet RPC or the optional server variable `SOLANA_MAINNET_RPC_URL`. Raydium pool metadata is combined with verified CLMM account liquidity.
 - **Risk Calc** uses public WebSocket last trades for Binance `ASSETUSDC` or Coinbase `ASSET-USDC`. The feed flags quotes older than 30 seconds as stale and retries disconnected streams with increasing delays. If a market has no quote, switch exchanges or enter both prices manually. Spot prices can differ from perpetual mark prices.
 - **TradingView** loads its own data through an external script and iframe. Risk Calc charts the selected USDC spot market. Chart prices can differ from the prices used for calculations and settlement. If the chart is blank, check whether the browser allows TradingView embeds.
 

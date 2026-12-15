@@ -3,10 +3,10 @@ import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'node:path';
 import { moveNoteResponse } from './server/moveNotes.js';
 import { perpsResponse } from './server/perps.js';
-
 import { lpResponse } from './server/lp.js';
 
 export default defineConfig(({ mode }) => ({
+  optimizeDeps: { entries: ['index.html'] },
   plugins: [tailwindcss(), {
     name: 'local-market-api',
     configureServer(server) {
