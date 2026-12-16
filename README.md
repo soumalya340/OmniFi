@@ -2,7 +2,7 @@
 
 OmniFi is a React and Vite app for exploring leveraged crypto positions. Use **Perp Planner** to test a linear, USDC-margined perpetual position, **Paper trade** to make timed virtual calls, **LP Toolkit** to find the DEXes that list a pair, or **Watchlist** to compare up to four pools side by side. All of them work without a wallet. OmniFi places no real orders and moves no funds.
 
-Use the terminal navigation at the top to switch views. Perp Planner opens by default. The URL fragments `#risk-calc`, `#strategies`, `#lp-toolkit` and `#watchlist` open each view directly. Press `?` for keyboard shortcuts and `T` to switch between monochrome and violet themes.
+Use the terminal navigation at the top to switch views. Perp Planner opens by default. The URL fragments `#perp-planner`, `#arena`, `#lp-toolkit` and `#watchlist` open each view directly. Press `?` for keyboard shortcuts and `T` to switch between monochrome and violet themes.
 
 ## Perp Planner
 
@@ -68,7 +68,7 @@ Open **Paper trade** from the navigation, or from Perp Planner's **Make a paper 
 
 Prices refresh about every 15 seconds. Fast price moves between samples can be missed, and an expired call waits for a fresh quote if the feed is unavailable. Each asset opens with a TradingView chart of its Binance USDT spot market; the chart can be switched to Hyperliquid trade candles. Calls use Hyperliquid mark quotes, so chart and settlement prices can differ. This is a virtual exercise with no exchange execution. **Strategy automation is coming soon.**
 
-`#strategies` opens the asset lobby; `#strategies/history` opens trade history; `#strategies/SOL` opens the SOL arena.
+`#arena` opens the asset lobby; `#arena/history` opens trade history; `#arena/SOL` opens the SOL arena.
 
 ## Watchlist
 

@@ -30,7 +30,7 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
       { value: { wallets: [], wallet: null, publicKey: null, connected: false } }, React.createElement(App)));
     const html = renderApp();
     assert.match(html, /<h1>Perp Planner<\/h1>/);
-    assert.match(html, /href="#risk-calc"[^>]*><b>\[R\]<\/b> Perp Planner/);
+    assert.match(html, /href="#perp-planner"[^>]*><b>\[R\]<\/b> Perp Planner/);
     assert.match(html, /Result/);
     assert.match(html, /P&amp;L at scenario price/);
     assert.match(html, /Estimated Liquidation Price/);
@@ -50,8 +50,8 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.match(html, /not modelled yet/);
     assert.match(html, /Increase leverage/);
     assert.doesNotMatch(html, /Leverage presets/);
-    assert.match(html, /href="#strategies\/SOL\?side=short&amp;lev=10&amp;margin=490"/);
-    globalThis.location.hash = '#strategies';
+    assert.match(html, /href="#arena\/SOL\?side=short&amp;lev=10&amp;margin=490"/);
+    globalThis.location.hash = '#arena';
     const tokens = renderApp().replaceAll('<!-- -->', '');
     assert.match(tokens, /Practice a price call with virtual money/);
     assert.match(tokens, /Assets/);
@@ -59,15 +59,15 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     for (const asset of ['SOL', 'SUI', 'ETH', 'BTC', 'HYPE', 'ZEC']) assert.ok(tokens.includes(` ${asset}</td>`));
     assert.match(tokens, /5 min/);
     assert.match(tokens, /15 min/);
-    assert.match(tokens, /href="#strategies\/history"/);
-    globalThis.location.hash = '#strategies/history';
+    assert.match(tokens, /href="#arena\/history"/);
+    globalThis.location.hash = '#arena/history';
     const history = renderApp().replaceAll('<!-- -->', '');
     assert.match(history, /Trade history/);
     assert.match(history, /2 completed trades/);
     assert.ok(history.indexOf('ETH ↓ down') < history.indexOf('SOL ↑ up'));
     assert.match(history, /closed early/);
     assert.doesNotMatch(history, /enter arena/);
-    globalThis.location.hash = '#strategies/SOL';
+    globalThis.location.hash = '#arena/SOL';
     const result = renderApp().replaceAll('<!-- -->', '');
     assert.match(result, /paper trade/);
     assert.match(result, /BINANCE%3ASOLUSDT/);
@@ -86,7 +86,7 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     assert.doesNotMatch(result, /Devnet|Testnet/);
     assert.match(result, /href="#watchlist"[^>]*><b>\[W\]<\/b> Watchlist/);
     assert.doesNotMatch(result, /LP management|href="#lp"/);
-    globalThis.location.hash = '#strategies/SOL?side=short&lev=10&margin=490';
+    globalThis.location.hash = '#arena/SOL?side=short&lev=10&margin=490';
     const handoff = renderApp().replaceAll('<!-- -->', '');
     assert.match(handoff, /Carried from Perp Planner: short 10× on SOL/);
     assert.match(handoff, /paper-call-button down is-planned/);
@@ -106,6 +106,10 @@ test('OmniFi renders the calculator, paper calls and watchlist through Vite', as
     const removed = renderApp();
     assert.match(removed, /P&amp;L at scenario price/);
     assert.doesNotMatch(removed, /Enter arena|href="#paper-trade"/);
+    globalThis.location.hash = '#risk-calc';
+    assert.match(renderApp(), /<h1>Perp Planner<\/h1>/);
+    globalThis.location.hash = '#strategies/history';
+    assert.match(renderApp().replaceAll('<!-- -->', ''), /Trade history/);
     globalThis.location.hash = '';
     saved = { entry: '58', mark: '60', entryMode: 'manual', priceMode: 'manual' };
     globalThis.location.search = '?scenario=62';

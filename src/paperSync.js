@@ -34,7 +34,9 @@ export async function paperRequest(method, publicKey, signMessage, state, { inte
   const headers = await authHeaders(publicKey, signMessage, interactive);
   const response = await fetch('/api/paper-trades', { method, headers: { ...headers, ...(state ? { 'content-type': 'application/json' } : {}) },
     ...(state ? { body: JSON.stringify({ state }) } : {}) });
-  const data = await response.json();
+  let data;
+  try { data = JSON.parse(await response.text()); }
+  catch { throw new Error('Could not save paper trades. Try again shortly.'); }
   if (!response.ok) throw new Error(data.error || 'Paper trade sync failed.');
   return data;
 }

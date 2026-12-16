@@ -5,6 +5,26 @@ import { paperStats } from '../src/paperTrade.js';
 
 const SPKI_ED25519 = Buffer.from('302a300506032b6570032100', 'hex');
 
+export function headersFromNode(headers) {
+  const result = new Headers();
+  for (const [name, value] of Object.entries(headers ?? {})) {
+    if (value == null || name.startsWith(':')) continue;
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item == null) continue;
+      try { result.append(name, String(item)); } catch { /* skip invalid header names or values */ }
+    }
+  }
+  return result;
+}
+
+export async function paperTradesHttp(method, nodeHeaders, body, env = process.env) {
+  try {
+    return await paperTradesResponse(method, headersFromNode(nodeHeaders), body, env);
+  } catch {
+    return Response.json({ error: 'Could not save paper trades. Try again shortly.' }, { status: 502 });
+  }
+}
+
 export function verifyPaperWallet(headers, now = Date.now()) {
   try {
     const wallet = headers.get('x-paper-wallet');
@@ -31,8 +51,8 @@ export async function paperTradesResponse(method, headers, body, env = process.e
   const wallet = verifyPaperWallet(headers);
   if (!wallet) return Response.json({ error: 'Sign in with your wallet to sync paper trades.' }, { status: 401 });
   if (!env.DATABASE_URL) return Response.json({ error: 'Paper trade storage is not configured.' }, { status: 503 });
-  const sql = neon(env.DATABASE_URL);
   try {
+    const sql = neon(env.DATABASE_URL);
     if (method === 'GET') {
       const rows = await sql`SELECT state FROM paper_trade_states WHERE wallet = ${wallet}`;
       const state = rows[0]?.state ?? null;

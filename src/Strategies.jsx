@@ -139,7 +139,7 @@ function TradeHistory({ calls }) {
   return <Panel number="1" title="Trade history" info="Your settled paper calls, newest first, with entry, exit, why each closed (timer, stop loss, take profit or closed early) and the result after the 10% fee on winning calls." aside={`${settled.length} completed ${settled.length === 1 ? 'trade' : 'trades'}`}>
     {settled.length ? <div className="t-scroll"><table className="t-table paper-history"><thead><tr><th className="l">closed</th><th className="l">asset / call</th><th>margin</th><th>leverage</th><th>entry</th><th>exit</th><th>net P&amp;L</th><th className="l">result</th><th className="l">opened</th></tr></thead><tbody>
       {settled.map(call => <tr key={call.id}><td className="l d">{tradeTime(call.settledAt)}</td><td className={`l ${call.direction === 'up' ? 'g' : 'r'}`}>{call.asset} {call.direction === 'up' ? '↑ up' : '↓ down'}</td><td>{amount(call.margin)}</td><td>{call.leverage}×</td><td>{price(call.entry)}</td><td>{price(call.exit)}</td><td className={call.pnl > 0 ? 'g' : call.pnl < 0 ? 'r' : 'd'}>{signed(call.pnl)}</td><td className="l"><span className={call.pnl > 0 ? 'g' : call.pnl < 0 ? 'r' : 'd'}>{call.pnl > 0 ? 'win' : call.pnl < 0 ? 'loss' : 'draw'}</span><span className="d"> · {call.reason || 'settled'}</span></td><td className="l d">{tradeTime(call.openedAt)}</td></tr>)}
-    </tbody></table></div> : <div className="paper-history-empty"><strong>No completed trades yet.</strong><p className="t-note">Your settled paper calls will appear here with their entry, exit, and P&amp;L.</p><a className="t-link" href="#strategies">Choose an asset →</a></div>}
+    </tbody></table></div> : <div className="paper-history-empty"><strong>No completed trades yet.</strong><p className="t-note">Your settled paper calls will appear here with their entry, exit, and P&amp;L.</p><a className="t-link" href="#arena">Choose an asset →</a></div>}
     <p className="t-note">Paper trades are virtual. Net P&amp;L includes the 10% fee on profits.</p>
   </Panel>;
 }
@@ -155,7 +155,7 @@ export default function Strategies({ path = [], plan }) {
   const [duration, setDuration] = useState(5);
   const [frame, setFrame] = useState('1m');
   const [chartMode, setChartMode] = useState('tradingview');
-  // A plan handed over from Perp Planner (#strategies/SOL?side=short&lev=10&margin=490) pre-fills leverage and margin.
+  // A plan handed over from Perp Planner (#arena/SOL?side=short&lev=10&margin=490) pre-fills leverage and margin.
   const planLeverage = Math.round(Number(plan?.get('lev')));
   const planMargin = Number(plan?.get('margin'));
   const planSide = plan?.get('side') === 'long' ? 'up' : plan?.get('side') === 'short' ? 'down' : null;
@@ -224,8 +224,8 @@ export default function Strategies({ path = [], plan }) {
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   useEffect(() => { setPaper(previous => settlePaperCalls(previous, market.quotes, now)); }, [market.quotes, now]);
 
-  const enter = () => { location.hash = `strategies/${selected}`; window.scrollTo(0, 0); };
-  const leave = () => { location.hash = 'strategies'; window.scrollTo(0, 0); };
+  const enter = () => { location.hash = `arena/${selected}`; window.scrollTo(0, 0); };
+  const leave = () => { location.hash = 'arena'; window.scrollTo(0, 0); };
   const open = direction => {
     if (!canCall) { setError(freshQuote(quote, now) ? 'Margin must be between $0.50 and your available paper balance.' : 'Wait for a fresh market quote before opening a call.'); return; }
     setPaper(previous => openPaperCall(previous, { asset, direction, margin: callMargin, leverage, stop, take, duration }, quote, now));
@@ -269,11 +269,11 @@ export default function Strategies({ path = [], plan }) {
     {wallet && signMessage && syncReady === 'local' && <button type="button" className="t-link" onClick={syncNow}>Sync paper trades to cloud</button>}
     {syncError && <p className="t-note r" role="status">{syncError}</p>}
     {!arena ? <>
-      <nav className="paper-tabs" aria-label="Paper trade sections"><a href="#strategies" aria-current={!history ? 'page' : undefined}>Assets</a><a href="#strategies/history" aria-current={history ? 'page' : undefined}>History <span>{completedCount}</span></a></nav>
+      <nav className="paper-tabs" aria-label="Paper trade sections"><a href="#arena" aria-current={!history ? 'page' : undefined}>Assets</a><a href="#arena/history" aria-current={history ? 'page' : undefined}>History <span>{completedCount}</span></a></nav>
       {history ? <TradeHistory calls={paper.calls} /> : <>
       <Panel number="1" title="Assets" info="Pick the asset to call. Each asset keeps its own chart, signals and open calls; prices come from Hyperliquid perpetual markets." aside="each asset has its own chart and paper calls">
         <div className="t-scroll"><table className="t-table paper-assets"><thead><tr><th className="l t-cur-col" /><th className="l">token <span className="d">[j/k]</span></th><th className="l">name</th><th>mark price</th><th>24h change</th><th className="l">trend</th></tr></thead>
-          <tbody>{ASSETS.map(item => { const row = market.quotes[item.id]; return <tr key={item.id} className={selected === item.id ? 'sel' : ''} onClick={() => setSelected(item.id)} onDoubleClick={() => { setSelected(item.id); location.hash = `strategies/${item.id}`; }}>
+          <tbody>{ASSETS.map(item => { const row = market.quotes[item.id]; return <tr key={item.id} className={selected === item.id ? 'sel' : ''} onClick={() => setSelected(item.id)} onDoubleClick={() => { setSelected(item.id); location.hash = `arena/${item.id}`; }}>
             <td className="t-cur">{selected === item.id ? '›' : ''}</td><td className="l w">{item.symbol} {item.id}</td><td className="l d">{item.name}</td><td>{price(row?.price)}</td><td className={row?.changePct >= 0 ? 'g' : 'r'}>{percent(row?.changePct)}</td><td className="l d">{Number.isFinite(row?.changePct) ? <><span className={row.changePct >= 0 ? 'g' : 'r'}>{row.changePct >= 0 ? '▲' : '▼'}</span> {Math.abs(row.changePct).toFixed(2)}% over 24h</> : '—'}</td>
           </tr>; })}</tbody></table></div>
         <p className="t-note">Hyperliquid perpetual mark prices · refresh every 15 seconds · paper calls place no orders</p>
@@ -294,7 +294,7 @@ export default function Strategies({ path = [], plan }) {
         <Panel number="2" title="Market signals" info="Five simple checks on the chart’s recent candles: overall change, whether the recent average is above the older one, price vs the average, and longer and shorter moves. They describe the past and do not predict the next move." right={signals.length ? <span className={signals.filter(signal => signal.up).length >= 3 ? 'g' : 'r'}>{signals.filter(signal => signal.up).length} of 5 point up</span> : 'waiting for candles'}>
           {signals.length ? <div className="paper-signals">{signals.map(signal => <div key={signal.name}><span className="d">{signal.name}</span><strong className={signal.up ? 'g' : 'r'}>{signal.up ? '▲' : '▼'} {signal.value}</strong></div>)}</div> : <p className="t-note">Collecting at least 60 closed candles for the selected timeframe.</p>}
         </Panel>
-        {openCalls.length > 0 && <Panel number="4" title="Your calls" info="Calls still open on this asset, with their live result. Each settles when its timer ends, its stop loss or take profit is hit, or you close it early." aside={`${openCalls.length} open`} right={<a className="t-link" href="#strategies/history">history ↗</a>}>
+        {openCalls.length > 0 && <Panel number="4" title="Your calls" info="Calls still open on this asset, with their live result. Each settles when its timer ends, its stop loss or take profit is hit, or you close it early." aside={`${openCalls.length} open`} right={<a className="t-link" href="#arena/history">history ↗</a>}>
           <div className="t-scroll"><table className="t-table paper-calls"><thead><tr><th className="l">call</th><th>margin</th><th>lev</th><th>SL / TP</th><th>entry</th><th>now</th><th>P&amp;L</th><th className="l">status</th><th /></tr></thead><tbody>{openCalls.map(call => { const current = market.quotes[call.asset]; const pnl = paperNet(call, current?.price); return <tr key={call.id}><td className={`l ${call.direction === 'up' ? 'g' : 'r'}`}>{call.asset} {call.direction === 'up' ? '↑ up' : '↓ down'}</td><td>{amount(call.margin)}</td><td>{call.leverage}×</td><td className="d">{call.stop}% / {call.take}%</td><td>{price(call.entry)}</td><td>{price(current?.price)}</td><td className={pnl >= 0 ? 'g' : 'r'}>{signed(pnl)}</td><td className="l d">{remaining(call.expiresAt - now)} left</td><td><button type="button" className="t-link" onClick={() => close(call.id)}>close</button></td></tr>; })}</tbody></table></div>
         </Panel>}
         <Panel number="5" title={`Strategy · ${asset}`} info="Automated strategies that place paper calls for you are planned but not available yet." right={<span className="d">coming soon</span>}><div className="paper-strategy-soon"><strong>Strategy automation is coming soon</strong><p className="t-note">Predefined rules, the rule builder, and automated sessions will appear here. Paper calls above are available now.</p></div></Panel>

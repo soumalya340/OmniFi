@@ -179,16 +179,18 @@ function MarginBar({ margin, pnl, liquidated }) {
   </div>;
 }
 
-const views = { 'risk-calc': 'Perp Planner', strategies: 'Paper trade', 'lp-toolkit': 'LP Toolkit', watchlist: 'Watchlist' };
+const views = { 'perp-planner': 'Perp Planner', arena: 'Paper trade', 'lp-toolkit': 'LP Toolkit', watchlist: 'Watchlist' };
+const aliases = { 'risk-calc': 'perp-planner', strategies: 'arena' };
 const networkName = 'Solana Mainnet';
 
 function App() {
   const [inputs, setInputs] = useState(readInitial);
   const [hash, setHash] = useState(() => location.hash);
   const [hashPath, hashQuery = ''] = hash.slice(1).split('?');
-  const [route, ...path] = hashPath.split('/');
+  const [rawRoute, ...path] = hashPath.split('/');
+  const route = aliases[rawRoute] || rawRoute;
   const plan = useMemo(() => new URLSearchParams(hashQuery), [hashQuery]);
-  const view = Object.hasOwn(views, route) ? route : 'risk-calc';
+  const view = Object.hasOwn(views, route) ? route : 'perp-planner';
   const watching = useWatchlist().list.length;
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem(THEME_KEY) || 'violet'; } catch { return 'violet'; } });
   const [helpOpen, setHelpOpen] = useState(false);
@@ -205,7 +207,7 @@ function App() {
   const helpRef = useRef(null);
   const announced = useRef(false);
   const needsLivePrice = inputs.entryMode === 'live' || inputs.priceMode === 'live';
-  const livePrice = useLivePrice(view === 'risk-calc' && needsLivePrice, inputs.priceSource, inputs.symbol);
+  const livePrice = useLivePrice(view === 'perp-planner' && needsLivePrice, inputs.priceSource, inputs.symbol);
   // A live entry locks at the first quote so the plan holds still; "follow live" lets it drift with every tick.
   const lockedEntry = inputs.entryMode === 'live' && !followEntry && lock?.symbol === inputs.symbol && lock?.source === inputs.priceSource ? lock.text : null;
   const effectiveInputs = useMemo(() => withBasicScenario(resolveTradePrices(lockedEntry ? { ...inputs, entryMode: 'manual', entry: lockedEntry } : inputs, livePrice.priceText)), [inputs, lockedEntry, livePrice.priceText]);
@@ -302,7 +304,7 @@ function App() {
   }, [seedPending, seeded, trade, lockedEntry, inputs.entryMode, inputs.priceMode, scenario]);
   // On phones a bar keeps P&L and liquidation in view whenever the Result panel is off screen.
   useEffect(() => {
-    if (view !== 'risk-calc' || typeof IntersectionObserver === 'undefined') return;
+    if (view !== 'perp-planner' || typeof IntersectionObserver === 'undefined') return;
     const node = document.getElementById('panel-2');
     if (!node) return;
     const observer = new IntersectionObserver(([entry]) => setResultVisible(entry.isIntersecting), { threshold: 0.2 });
@@ -327,9 +329,9 @@ function App() {
       if (helpOpen) { if (key === '?') setHelpOpen(false); return; }
       if (key === '?') { setHelpOpen(true); return; }
       if (key === 'T') { setTheme(current => current === 'mono' ? 'violet' : 'mono'); return; }
-      const routes = { R: 'risk-calc', P: 'strategies', L: 'lp-toolkit', W: 'watchlist' };
+      const routes = { R: 'perp-planner', P: 'arena', L: 'lp-toolkit', W: 'watchlist' };
       if (routes[key]) { location.hash = routes[key]; return; }
-      if (view !== 'risk-calc') return;
+      if (view !== 'perp-planner') return;
       if (key === 'w') document.querySelector('.wallet-btn')?.click();
       if (key === '/') { event.preventDefault(); document.getElementById('field-symbol')?.focus(); }
       if (key === 'l') update('side', 'long');
@@ -356,26 +358,26 @@ function App() {
   const pairQuote = PRICE_SOURCES[inputs.priceSource]?.quote || 'USD';
   const leverageLabel = leverageNumber > 0 ? `${number(leverageNumber, 2)}×` : '—×';
   // Hands the plan to Paper trade: pair in the path, side, leverage and margin in the query.
-  const paperHref = trade ? `#strategies/${inputs.symbol}?${new URLSearchParams({ side: inputs.side, lev: String(leverageNumber), margin: String(marginNumber) })}` : '#strategies';
+  const paperHref = trade ? `#arena/${inputs.symbol}?${new URLSearchParams({ side: inputs.side, lev: String(leverageNumber), margin: String(marginNumber) })}` : '#arena';
   const fixFields = invalidFields.length ? invalidFields.join(', ') : 'the highlighted fields';
 
   return <div className="t-app">
     <a className="t-sr t-skip" href="#panel-2" onClick={event => { event.preventDefault(); document.getElementById('field-scenario')?.focus(); document.getElementById('panel-2')?.scrollIntoView({ block: 'start' }); }}>Skip to result</a>
     <header className="t-panel t-hdr">
       <nav className="t-nav" aria-label="Main menu">
-        <a href="#risk-calc" aria-current={view === 'risk-calc' ? 'page' : undefined}><b>[R]</b> Perp Planner</a>
-        <a href="#strategies" aria-current={view === 'strategies' ? 'page' : undefined}><b>[P]</b> Paper trade</a>
+        <a href="#perp-planner" aria-current={view === 'perp-planner' ? 'page' : undefined}><b>[R]</b> Perp Planner</a>
+        <a href="#arena" aria-current={view === 'arena' ? 'page' : undefined}><b>[P]</b> Paper trade</a>
         <a href="#lp-toolkit" aria-current={view === 'lp-toolkit' ? 'page' : undefined}><b>[L]</b> LP Toolkit</a>
         <a href="#watchlist" aria-current={view === 'watchlist' ? 'page' : undefined}><b>[W]</b> Watchlist{watching > 0 && <span className="t-nav-count" aria-label={`, ${watching} ${watching === 1 ? 'pool' : 'pools'} watched`}>[{watching}]</span>}</a>
         <button type="button" onClick={() => setTheme(current => current === 'mono' ? 'violet' : 'mono')}><b>[T]</b> theme</button>
         <button type="button" onClick={() => setHelpOpen(true)}><b>[?]</b> help</button>
       </nav>
-      <div className="t-wordmark"><Wordmark /><span className="t-tag">{view === 'risk-calc' ? 'perp planner' : `perp planner · ${views[view].toLowerCase()}`}<br />estimates only · no orders placed</span></div>
+      <div className="t-wordmark"><Wordmark /><span className="t-tag">{view === 'perp-planner' ? 'perp planner' : `perp planner · ${views[view].toLowerCase()}`}<br />estimates only · no orders placed</span></div>
       <div className="t-hdr-r"><NetInfo name={networkName} /><WalletButton /></div>
     </header>
 
     <main className="t-main">
-      {view === 'strategies' ? <Strategies path={path} plan={plan} /> : view === 'watchlist' ? <Watchlist /> : view === 'lp-toolkit' ? <LpToolkit /> : <>
+      {view === 'arena' ? <Strategies path={path} plan={plan} /> : view === 'watchlist' ? <Watchlist /> : view === 'lp-toolkit' ? <LpToolkit /> : <>
       <div className="t-intro">
         <h1>Perp Planner</h1>
         <p>New to perps? A perpetual futures trade lets you take a leveraged position on a price rising or falling. Enter your margin, leverage, entry, and closing price to see the estimated profit or loss and liquidation level. You can also check recent news and compare available funding rates across DEXes. Funding is not included in the profit or loss estimate, and this planner places no orders.</p>
@@ -570,7 +572,7 @@ function App() {
       </>}
     </main>
 
-    {view === 'risk-calc' && shown && !resultVisible && <button type="button" className="t-mobile-bar" onClick={() => document.getElementById('panel-2')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+    {view === 'perp-planner' && shown && !resultVisible && <button type="button" className="t-mobile-bar" onClick={() => document.getElementById('panel-2')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
       <span><span className="d">P&amp;L</span> <span className={scenarioIsLiquidated ? 'r' : tone(scenarioResult?.gross)}>{scenarioIsLiquidated ? 'liquidated' : signedMoney(scenarioResult?.gross)}</span></span>
       <span><span className="d">liq</span> <span className="r">{price(shown.liquidation)}</span></span>
     </button>}

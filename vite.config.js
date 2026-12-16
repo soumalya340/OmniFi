@@ -7,7 +7,7 @@ import { lpToolkitResponse } from './server/lpToolkit.js';
 import { watchlistResponse } from './server/watchlist.js';
 import { solanaSlotResponse } from './server/solana.js';
 import { poolHistoryResponse } from './server/poolHistory.js';
-import { paperTradesResponse } from './server/paperTrades.js';
+import { paperTradesHttp } from './server/paperTrades.js';
 
 export default defineConfig(({ mode }) => {
   return {
@@ -25,11 +25,20 @@ export default defineConfig(({ mode }) => {
               const chunks = [];
               for await (const chunk of request) chunks.push(chunk);
               body = JSON.parse(Buffer.concat(chunks).toString());
-            } catch { response.writeHead(400); response.end('Invalid JSON'); return; }
+            } catch {
+              response.writeHead(400, { 'content-type': 'application/json' });
+              response.end(JSON.stringify({ error: 'Invalid paper trade state.' }));
+              return;
+            }
           }
-          const result = await paperTradesResponse(request.method, new Headers(request.headers), body, env);
-          response.writeHead(result.status, Object.fromEntries(result.headers));
-          response.end(await result.text());
+          try {
+            const result = await paperTradesHttp(request.method, request.headers, body, env);
+            response.writeHead(result.status, Object.fromEntries(result.headers));
+            response.end(await result.text());
+          } catch {
+            response.writeHead(502, { 'content-type': 'application/json' });
+            response.end(JSON.stringify({ error: 'Could not save paper trades. Try again shortly.' }));
+          }
           return;
         }
         const handler = path === '/api/pool-history' ? poolHistoryResponse : path === '/api/solana-slot' ? solanaSlotResponse : path === '/api/watchlist' ? watchlistResponse : path === '/api/move-note' ? moveNoteResponse : path === '/api/perps' ? perpsResponse : path === '/api/lp-toolkit' ? lpToolkitResponse : null;
