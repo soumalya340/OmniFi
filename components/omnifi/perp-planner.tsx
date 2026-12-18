@@ -191,7 +191,7 @@ function Planner({ initialQuery }: { initialQuery?: Query }) {
         : { symbol: symbolRef.current, source: sourceRef.current, text: priceText },
     );
   }, []);
-  const livePrice = useLivePrice(needsLivePrice, inputs.priceSource, inputs.symbol, onQuote);
+  const livePrice = useLivePrice(true, inputs.priceSource, inputs.symbol, onQuote);
 
   const lockedEntry =
     inputs.entryMode === "live" && !followEntry && lock?.symbol === inputs.symbol && lock?.source === inputs.priceSource ? lock.text : null;
@@ -503,38 +503,31 @@ function Planner({ initialQuery }: { initialQuery?: Query }) {
 
           <div className="t-hr" />
           <div className="t-sect">Prices</div>
-          {needsLivePrice ? (
-            <>
-              <div className="t-row">
-                <label className="d" htmlFor="price-source">
-                  Source
-                </label>
-                <select
-                  id="price-source"
-                  className="t-sel"
-                  aria-label="Live market source"
-                  value={inputs.priceSource}
-                  onChange={(event) => update("priceSource", event.target.value)}
-                >
-                  {Object.entries(PRICE_SOURCES).map(([value, item]) => (
-                    <option key={value} value={value}>
-                      {item.name} · {item.quote}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="t-row t-live">
-                <span className={`t-live-price num ${livePrice.price ? "" : "is-waiting"}`}>
-                  {livePrice.price ? plainPrice(livePrice.price) : "Waiting for quote…"}
-                </span>
-                <span>
-                  <span className={feedTone}>● {feedLabel}</span>{" "}
-                  {livePrice.receivedAt ? <span className="d num">{new Date(livePrice.receivedAt).toTimeString().slice(0, 8)}</span> : null}
-                </span>
-              </div>
-              <p className="t-note t-note-tight">{livePrice.error || "Spot last trade, not a perp mark price."}</p>
-            </>
-          ) : null}
+          <div className="t-row">
+            <label className="d" htmlFor="price-source">
+              Source
+            </label>
+            <select
+              id="price-source"
+              className="t-sel"
+              aria-label="Live market source"
+              value={inputs.priceSource}
+              onChange={(event) => update("priceSource", event.target.value)}
+            >
+              {Object.entries(PRICE_SOURCES).map(([value, item]) => (
+                <option key={value} value={value}>
+                  {item.name} · {item.quote}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="t-row t-live">
+            <span className={`t-live-price num ${livePrice.price ? "" : "is-waiting"}`}>
+              {livePrice.price ? plainPrice(livePrice.price) : "Waiting for quote…"}
+            </span>
+            <span className={feedTone}>● {feedLabel}</span>
+          </div>
+          <p className="t-note t-note-tight">{livePrice.error || "Spot last trade, not a perp mark price."}</p>
 
           <div className="t-row t-row-gap">
             <span className="d">Entry</span>
@@ -802,6 +795,15 @@ function Planner({ initialQuery }: { initialQuery?: Query }) {
         </Panel>
       </div>
 
+      <details className="t-details t-market" open={marketOpen} onToggle={(event) => setMarketOpen(event.currentTarget.open)}>
+        <summary>
+          Market context <span className="d">· chart, news, funding</span>
+        </summary>
+        <CandleChart asset={inputs.symbol} source={inputs.priceSource} onSourceChange={(value) => update("priceSource", value)} liquidation={shown?.liquidation} />
+        <MoveNote key={`move-${inputs.symbol}`} asset={inputs.symbol} />
+        <PerpMarkets key={`perps-${inputs.symbol}`} asset={inputs.symbol} side={inputs.side === "long" ? "long" : "short"} />
+      </details>
+
       {trade ? (
         <Panel
           id="panel-3"
@@ -863,15 +865,6 @@ function Planner({ initialQuery }: { initialQuery?: Query }) {
           </div>
         </Panel>
       ) : null}
-
-      <details className="t-details t-market" open={marketOpen} onToggle={(event) => setMarketOpen(event.currentTarget.open)}>
-        <summary>
-          Market context <span className="d">· chart, news, funding</span>
-        </summary>
-        <CandleChart asset={inputs.symbol} source={inputs.priceSource} onSourceChange={(value) => update("priceSource", value)} liquidation={shown?.liquidation} />
-        <MoveNote key={`move-${inputs.symbol}`} asset={inputs.symbol} />
-        <PerpMarkets key={`perps-${inputs.symbol}`} asset={inputs.symbol} side={inputs.side === "long" ? "long" : "short"} />
-      </details>
 
       <div className="t-grid t-g2">
         <Panel

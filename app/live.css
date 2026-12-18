@@ -152,3 +152,7 @@
 
 /* ---------- Arena ---------- */
 .paper-panel .t-ttl-r:empty { display: none; }
+
+/* ---------- account menu ---------- */
+.o-acct-head .o-acct-net { display: block; margin-top: 4px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.o-acct { width: 260px; }

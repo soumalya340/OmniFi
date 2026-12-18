@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useOmni } from "@/lib/omnifi/store";
+import { useNetwork } from "@/lib/omnifi/useNetwork";
 import { shortAddress, useSession } from "@/lib/omnifi/wallet";
 
 const WALLET_GLYPH = (
@@ -23,6 +24,8 @@ export function WalletMenu({ variant = "app" }: { variant?: "app" | "home" }) {
   const { toast } = useOmni();
   const { ready, session, signOut } = useSession();
   const [open, setOpen] = useState(false);
+  // The network is only read while the menu is open.
+  const network = useNetwork(open && variant === "app");
   const [pos, setPos] = useState({ left: 0, top: 0 });
   const chip = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -111,6 +114,17 @@ export function WalletMenu({ variant = "app" }: { variant?: "app" | "home" }) {
           <div className="o-acct-head">
             <b>{shortAddress(session.address)}</b>
             <span>{session.name}</span>
+            <span className="o-acct-net">
+              {network.error ? (
+                <span className="r">Solana RPC unreachable</span>
+              ) : network.slot === null ? (
+                "Solana mainnet · checking…"
+              ) : (
+                <>
+                  Solana mainnet · slot {network.slot.toLocaleString("en-US")} · {network.latency} ms
+                </>
+              )}
+            </span>
           </div>
           <button type="button" role="menuitem" onClick={copy}>
             Copy address

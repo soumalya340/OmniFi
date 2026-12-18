@@ -1,5 +1,5 @@
 import { ArenaView } from "@/components/omnifi/arena";
-import { TOKENS } from "@/lib/omnifi/constants";
+import { TOKENS } from "@/lib/omnifi/tokens";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 

@@ -179,7 +179,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <span className="k">0</span> follow current price
             </div>
             <div>
+              <span className="k">/</span> change pair
+            </div>
+            <div>
               <span className="k">c</span> copy trade link
+            </div>
+            <div>
+              <span className="k">o</span> open full chart
+            </div>
+            <div>
+              <span className="k">v</span> tradingview / candles
             </div>
             <div>
               <span className="k">p</span> practise this plan
@@ -188,7 +197,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <span className="k">1–8</span> jump to panel
             </div>
             <div>
-              <span className="k">j / k</span> pick asset
+              <span className="k">j / k</span> pick asset · funding row
+            </div>
+            <div>
+              <span className="k">A</span> all contracts
+            </div>
+            <div>
+              <span className="k">w</span> wallet
             </div>
             <div>
               <span className="k">paper:</span> Enter arena · u/d call
