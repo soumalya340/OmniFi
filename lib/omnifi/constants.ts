@@ -147,6 +147,5 @@ export const NEWS = [
 export const LS_PERP = "omnifi-html-perp";
 export const LS_PAPER = "omnifi-html-paper";
 export const LS_WATCH = "omnifi-html-watch";
-export const LS_DEMO = "omnifi-demo-wallet";
 export const LS_AFTER_CONNECT = "omnifi-after-connect";
 export const LS_SIDE = "omnifi-side";

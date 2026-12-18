@@ -19,11 +19,16 @@ export function HomeView() {
           <span className="o-pill-go">Try it <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
         </Link>
         <div className="o-hero">
-          <h1><span>Plan.</span> <span>Execute.</span><br />Onchain clarity.</h1>
+          <h1><span>Plan.</span> <span>Execute.</span><br />With onchain clarity.</h1>
           <p className="o-lede">Plan leveraged trades, practise them with paper money, and find the deepest liquidity, with every number laid out clearly. Built to work across chains.</p>
           <div className="o-cta">
-            <Link className="o-launch" href="/perp-planner">Start now</Link>
-            <Link className="o-ghost" href="/arena">Try the Arena</Link>
+            <Link className="o-launch" href="/perp-planner">
+              Start now{" "}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </Link>
           </div>
         </div>
       </div>
@@ -58,11 +63,11 @@ export function HomeView() {
         </div>
 
         <div className="o-soon">
-          <div className="o-feats-head"><span>Next up</span></div>
+          <div className="o-feats-head"><span>Coming soon</span></div>
           <div className="o-soon-grid">
-            <div className="o-soon-card"><h4>Advanced controls <span>Soon</span></h4><p>Fees, funding and maintenance margin per venue, folded into the planner&apos;s P&amp;L.</p></div>
-            <div className="o-soon-card"><h4>Live perp marks <span>Soon</span></h4><p>Plan against the venue&apos;s mark price instead of the spot last trade.</p></div>
-            <div className="o-soon-card"><h4>Strategy rules <span>Soon</span></h4><p>No-code entry and exit rules that run as paper sessions in the Arena.</p></div>
+                                                <div className="o-soon-card"><h4>Vault Multisig <span>Soon</span></h4><p>Your shared treasury. A Squads vault where members propose and approve, and the PDA itself signs. Funds never leave it.</p></div>
+            <div className="o-soon-card"><h4>Privacy Rails <span>Soon</span></h4><p>Personal, single-signer. Connect any Solana wallet, shield it through Privacy Cash, and land as ETH on Robinhood from a fresh temporary Base burner.</p></div>
+            <div className="o-soon-card"><h4>Hooks <span>Soon</span></h4><p>Custom hooks for automated actions and conditional logic on the vault.</p></div>
           </div>
         </div>
       </div>

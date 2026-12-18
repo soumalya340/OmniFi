@@ -25,7 +25,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const view = viewFromPath(path);
   // The landing page and the connect screen share the full-bleed layout without the sidebar.
   const onHome = view === "home" || view === "connect";
-  // Every tool needs a wallet (a demo wallet counts). Wait for the wallet plugin to finish
+  // Every tool needs a wallet. Wait for the wallet plugin to finish
   // reconnecting before deciding, so a returning user is not sent to the connect screen.
   const gated = !onHome;
   const locked = gated && !session;

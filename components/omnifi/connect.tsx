@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useOmni } from "@/lib/omnifi/store";
-import { DEMO_ADDRESS, setDemoWallet, shortAddress, takeAfterConnect, walletClient } from "@/lib/omnifi/wallet";
+import { shortAddress, takeAfterConnect, walletClient } from "@/lib/omnifi/wallet";
 
 const MARK = (
   <svg className="o-mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -16,9 +16,9 @@ const MARK = (
 );
 
 const KNOWN = [
-  { id: "phantom", name: "Phantom", color: "#ab9ff2", url: "https://phantom.app/download" },
-  { id: "solflare", name: "Solflare", color: "#fc9965", url: "https://solflare.com/download" },
-  { id: "backpack", name: "Backpack", color: "#e33e3f", url: "https://backpack.app/download" },
+  { id: "phantom", name: "Phantom", url: "https://phantom.app/download" },
+  { id: "solflare", name: "Solflare", url: "https://solflare.com/download" },
+  { id: "backpack", name: "Backpack", url: "https://backpack.app/download" },
 ];
 
 export function ConnectView() {
@@ -89,9 +89,9 @@ export function ConnectView() {
                   disabled={busy !== null}
                   onClick={() => connectWith(k.id, k.name, w, k.url)}
                 >
-                  <span className="o-wallet-ico" style={{ background: k.color }}>
-                    {k.name[0]}
-                  </span>
+                  {/* Wallet extensions supply data URLs for installed wallets. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className="o-wallet-ico" src={w?.icon || `/${k.id}.svg`} alt="" width={36} height={36} />
                   <span>{k.name}</span>
                   <small className={w && !isBusy ? "is-ready" : ""}>
                     {isBusy ? "Check your wallet…" : w ? "Detected" : "Install ↗"}
@@ -123,23 +123,6 @@ export function ConnectView() {
               {error}
             </p>
           ) : null}
-          <div className="o-gate-or">
-            <span>or</span>
-          </div>
-          <button
-            type="button"
-            className="t-btn o-gate-demo"
-            disabled={busy !== null}
-            onClick={() => {
-              setDemoWallet(true);
-              finish(DEMO_ADDRESS);
-            }}
-          >
-            Continue with a demo wallet
-          </button>
-          <p className="t-note o-gate-fine">
-            Demo mode uses a read-only sample address, so you can try every tool without installing anything.
-          </p>
         </div>
         <Link className="t-link o-gate-back" href="/">
           ← Back to home

@@ -110,7 +110,7 @@ export function WalletMenu({ variant = "app" }: { variant?: "app" | "home" }) {
         <div ref={menu} className="o-acct on" role="menu" style={{ left: pos.left, top: pos.top }}>
           <div className="o-acct-head">
             <b>{shortAddress(session.address)}</b>
-            <span>{session.demo ? "Demo wallet · read only" : session.name}</span>
+            <span>{session.name}</span>
           </div>
           <button type="button" role="menuitem" onClick={copy}>
             Copy address
