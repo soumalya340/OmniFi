@@ -1,57 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <title>OmniFi</title>
-  <defs>
-    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur"/>
-      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-  </defs>
-  <rect width="128" height="128" rx="24" fill="#060a15"/>
-  <g filter="url(#glow)">
-    <rect x="14.5" y="19.5" width="9" height="9" fill="#9f4dde"/>
-    <rect x="44.5" y="19.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="54.5" y="19.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="64.5" y="19.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="74.5" y="19.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="24.5" y="29.5" width="9" height="9" fill="#9f4dde"/>
-    <rect x="34.5" y="29.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="84.5" y="29.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="24.5" y="39.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="34.5" y="39.5" width="9" height="9" fill="#7b2cc3"/>
-    <rect x="44.5" y="39.5" width="9" height="9" fill="#8858f3"/>
-    <rect x="84.5" y="39.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="94.5" y="39.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="24.5" y="49.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="34.5" y="49.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="44.5" y="49.5" width="9" height="9" fill="#7b2cc3"/>
-    <rect x="54.5" y="49.5" width="9" height="9" fill="#8858f3"/>
-    <rect x="84.5" y="49.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="94.5" y="49.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="24.5" y="59.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="34.5" y="59.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="54.5" y="59.5" width="9" height="9" fill="#7b2cc3"/>
-    <rect x="64.5" y="59.5" width="9" height="9" fill="#8858f3"/>
-    <rect x="84.5" y="59.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="94.5" y="59.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="24.5" y="69.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="34.5" y="69.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="64.5" y="69.5" width="9" height="9" fill="#7b2cc3"/>
-    <rect x="74.5" y="69.5" width="9" height="9" fill="#8858f3"/>
-    <rect x="84.5" y="69.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="94.5" y="69.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="24.5" y="79.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="34.5" y="79.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="74.5" y="79.5" width="9" height="9" fill="#7b2cc3"/>
-    <rect x="84.5" y="79.5" width="9" height="9" fill="#8858f3"/>
-    <rect x="94.5" y="79.5" width="9" height="9" fill="#00ecfd"/>
-    <rect x="34.5" y="89.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="84.5" y="89.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="94.5" y="89.5" width="9" height="9" fill="#8858f3"/>
-    <rect x="44.5" y="99.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="54.5" y="99.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="64.5" y="99.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="74.5" y="99.5" width="9" height="9" fill="#00dcfb"/>
-    <rect x="94.5" y="99.5" width="9" height="9" fill="#7b2cc3"/>
-    <rect x="104.5" y="99.5" width="9" height="9" fill="#8858f3"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="8" fill="#0a0a0b"/>
+  <circle cx="16" cy="16" r="10" fill="none" stroke="#f2f1ee" stroke-width="2"/>
+  <circle cx="16" cy="16" r="4" fill="none" stroke="#f2f1ee" stroke-width="2" opacity=".55"/>
+  <circle cx="23.1" cy="8.9" r="3" fill="#f2f1ee"/>
 </svg>
