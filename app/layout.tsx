@@ -3,6 +3,7 @@ import { Geist, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import { Suspense } from "react";
 import { Providers } from "./providers";
 import "./globals.css";
+import "./live.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

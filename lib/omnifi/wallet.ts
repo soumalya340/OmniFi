@@ -4,7 +4,8 @@ import { useConnectedWallet, useDisconnect, useWalletStatus } from "@solana/kit-
 import { useCallback, useSyncExternalStore } from "react";
 import { LS_AFTER_CONNECT } from "./constants";
 
-// Connection only: OmniFi reads the address and never asks the wallet to sign.
+// Connection only: no transaction is ever built or sent. The one thing OmniFi asks a wallet to sign is a free
+// text message that proves ownership of the address, used only to sync paper trades; funds are never touched.
 // The chosen wallet is remembered in localStorage and reconnected silently on the next visit.
 export const walletClient = createClient().use(
   walletWithoutSigner({ chain: "solana:mainnet", storageKey: "omnifi:wallet" }),
@@ -12,7 +13,7 @@ export const walletClient = createClient().use(
 
 export const shortAddress = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 
-export type Session = { name: string; address: string };
+export type Session = { name: string; address: string; canSign: boolean };
 
 const noopSubscribe = () => () => {};
 
@@ -28,7 +29,11 @@ export function useSession() {
 
   const ready = mounted && status !== "pending" && status !== "reconnecting";
   const session: Session | null = mounted && connected
-    ? { name: connected.wallet.name, address: connected.account.address }
+    ? {
+        name: connected.wallet.name,
+        address: connected.account.address,
+        canSign: connected.account.features.includes("solana:signMessage"),
+      }
     : null;
 
   const hasWallet = Boolean(connected);
@@ -42,6 +47,9 @@ export function useSession() {
 
   return { ready, session, signOut };
 }
+
+/** Signs a message with the connected wallet through its own `solana:signMessage` feature. */
+export const signWalletMessage = (message: Uint8Array) => walletClient.wallet.signMessage(message) as Promise<Uint8Array>;
 
 /** Where to send the user after they connect: the page they asked for, else the planner. */
 export function takeAfterConnect() {

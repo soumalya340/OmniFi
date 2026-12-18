@@ -1,0 +1,154 @@
+/* Styles for the live-data components: charts, move notes, perp markets, the watchlist
+   simulator, LP search loading states and the Arena. Imported after globals.css. */
+.t-row-lev { margin-top: 16px; }
+.t-fldwrap { min-width: 0; }
+.t-note-tight { margin-top: 0; }
+.t-skip:focus-visible { top: 8px; left: 8px; z-index: 30; width: auto; height: auto; margin: 0; padding: 8px 12px; border: 1px solid var(--t-line); background: var(--t-bg); clip-path: none; color: var(--t-key); }
+.t-market > summary { margin: 16px 0 0; }
+.t-market[open] > summary { margin-bottom: 0; }
+.t-mobile-bar { display: none; }
+.t-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* ---------- live price ---------- */
+.t-live { margin-top: 2px; }
+.t-stale { opacity: .5; }
+.t-idle { opacity: .4; }
+.move-note .t-sect { margin-top: 16px; }
+.t-chart { display: block; width: 100%; height: 330px; font-family: var(--t-mono); }
+.t-chart .t-gridline { stroke: var(--t-row); stroke-dasharray: 2 4; }
+.t-chart .t-axis { fill: var(--t-dim); font-size: 11px; }
+.t-chart .t-up { stroke: var(--t-green); fill: var(--t-green); }
+.t-chart .t-dn { stroke: var(--t-red); fill: var(--t-red); }
+.t-chart .t-last { stroke: var(--t-key); stroke-dasharray: 3 3; }
+.t-chart .t-last-tag { fill: var(--t-key); }
+.t-chart .t-last-text { fill: var(--t-bg); font-size: 11px; font-weight: 500; }
+.t-chart .t-liq { stroke: var(--t-red); stroke-dasharray: 6 4; }
+.t-chart .t-liq-text { fill: var(--t-red); font-size: 11px; }
+:root[data-theme^='terminal'] .t-tv { height: 420px; border: 1px solid var(--t-faint); border-radius: 0; background: var(--t-bg); }
+:root[data-theme^='terminal'] .t-tv .chart-state { background: var(--t-bg); font-family: var(--t-mono); }
+.t-chart-empty { display: grid; place-items: center; height: 330px; color: var(--t-dim); text-align: center; }
+/* ---------- other pages: legacy panels follow the terminal look ---------- */
+.wl-input input { font-size: 14px; }
+.wl-compare { min-width: 720px; }
+.wl-compare tbody tr { cursor: default; }
+.wl-compare td, .wl-compare th { vertical-align: top; }
+.wl-compare .wl-metric { width: 150px; vertical-align: bottom; }
+.wl-compare .wl-col { min-width: 200px; }
+.wl-chart { position: relative; }
+.wl-chart svg { display: block; overflow: visible; }
+.wl-grid { stroke: var(--t-row); stroke-dasharray: 2 4; }
+.wl-axis { fill: var(--t-dim); font: 11px var(--t-mono); }
+.wl-tip { position: absolute; z-index: 2; transform: translate(-50%, calc(-100% - 10px)); padding: 6px 10px; border: 1px solid var(--t-line); background: var(--t-bg); font-size: 12px; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.wl-table-view { margin-top: 12px; }
+/* ---------- watchlist: deposit simulator ---------- */
+.rs-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(232px, 1fr)); gap: 16px 24px; margin-bottom: 16px; }
+.rs-controls .t-chips { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+.rs-lead { margin: 4px 0 16px; font-size: 15px; line-height: 1.6; }
+.rs-lead .wl-swatch { margin: 0 8px 0 0; vertical-align: 0; }
+.rs-table tr.rs-strong td { border-top: 1px dashed var(--t-faint); }
+.rs-fee { display: inline-flex; align-items: center; gap: 4px; }
+.rs-fee input { width: 72px; padding: 1px 0; border: 0; border-bottom: 1px dashed var(--t-faint); background: transparent; color: var(--t-text); font: inherit; appearance: textfield; -moz-appearance: textfield; }
+.rs-fee input:focus { outline: 0; border-bottom-color: var(--t-key); }
+.rs-fee input::placeholder { color: var(--t-yellow); }
+.rs-chart-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 20px; }
+.rs-chart-head .t-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rs-band { fill: var(--t-key); opacity: .16; }
+.rs-price { fill: none; stroke: var(--t-text); stroke-width: 1.5; stroke-linejoin: round; }
+.rs-event { fill: var(--t-yellow); stroke: var(--t-bg); stroke-width: 2; }
+.rs-event-label { fill: var(--t-yellow); font: 10px var(--t-mono); }
+.rs-cursor { stroke: var(--t-dim); stroke-dasharray: 3 3; }
+.rs-dot { stroke: var(--t-bg); stroke-width: 2; }
+.rs-tip { transform: translateX(-50%); text-align: left; }
+.rs-tip .wl-swatch { margin: 0 6px 0 0; vertical-align: 0; }
+.rs-legend { margin-top: 8px; font-size: 12px; }
+.rs-key { display: inline-block; width: 14px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+.rs-key-price { height: 2px; vertical-align: 3px; background: var(--t-text); }
+.rs-key-band { background: color-mix(in srgb, var(--t-key) 30%, transparent); }
+.rs-key-out { background: color-mix(in srgb, var(--t-red) 28%, transparent); }
+.rs-key-cross { background: color-mix(in srgb, var(--t-yellow) 22%, transparent); }
+.rs-key-event { width: 10px; border-radius: 50%; background: var(--t-yellow); }
+.rs-loading { display: grid; gap: 10px; }
+.rs-share { grid-column: span 2; }
+.rs-run { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 4px; }
+.rs-run .t-note { margin: 0; }
+@media (max-width: 760px) {
+  .rs-share { grid-column: auto; }
+}
+/* LP Toolkit loading skeleton */
+.toolkit-skeleton-rows { padding: 0 16px 8px; }
+.toolkit-skeleton-row { display: grid; grid-template-columns: 1.4fr .8fr .6fr 1fr 1.2fr 1fr; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.toolkit-skeleton-row > :not(:first-child) { justify-self: end; }
+.toolkit-elapsed { color: var(--fg-3); }
+@media (max-width: 760px) {
+  .toolkit-skeleton-row { grid-template-columns: 1.4fr 1fr 1fr; }
+  .toolkit-skeleton-row > :nth-child(n+4) { display: none; }
+}
+@media (max-width: 760px) {
+  .t-mobile-bar { position: fixed; right: 0; bottom: 0; left: 0; z-index: 20; display: flex; justify-content: space-between; gap: 16px; min-height: 56px; padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--t-line); background: var(--t-bg); color: var(--t-text); font: inherit; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; align-items: center; }
+}
+/* Paper trade lobby and arena */
+.paper-page { min-width: 0; }
+.paper-history { min-width: 1100px; }
+.paper-history tbody tr { cursor: default; }
+.paper-panel .t-ttl { gap: 20px; }
+.paper-assets { min-width: 760px; }
+.paper-assets tbody tr { cursor: pointer; }
+.paper-assets th:last-child, .paper-assets td:last-child { width: 38%; }
+.paper-lobby-bottom { margin-top: 4px; }
+.paper-arena-main, .paper-arena-side { min-width: 0; }
+.paper-chart-modes { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 8px; }
+.paper-chart-modes .t-link { margin-left: auto; }
+:root[data-theme^='terminal'] .paper-tv { height: 420px; }
+.paper-ohlc { margin-top: 4px; font-size: 12px; }
+.paper-chart-wrap { width: 100%; overflow: hidden; }
+.paper-chart { display: block; width: 100%; height: 330px; }
+.paper-gridline { stroke: var(--t-faint); stroke-dasharray: 2 5; }
+.paper-axis { fill: var(--t-dim); font: 11px var(--t-mono); }
+.paper-markline { stroke: var(--t-key); stroke-dasharray: 1 3; }
+.paper-marklabel { fill: var(--t-bg); font: 11px var(--t-mono); }
+.paper-chart-times { display: flex; justify-content: space-between; color: var(--t-dim); font-size: 11px; }
+.paper-chart-empty { display: grid; place-items: center; height: 330px; border: 1px dashed var(--t-faint); color: var(--t-dim); }
+.paper-calls { min-width: 820px; }
+.paper-calls tbody tr { cursor: default; }
+.paper-presets { margin-top: 8px; }
+.paper-take-row { margin-top: 16px; }
+@media (max-width: 1100px) {
+  .paper-arena-main, .paper-arena-side { display: contents; }
+  .paper-arena-main > :first-child { order: 1; }
+  .paper-arena-main > :nth-child(2) { order: 2; }
+  .paper-arena-side > .paper-panel { order: 3; }
+  .paper-arena-main > :nth-child(3) { order: 4; }
+  .paper-arena-main > :nth-child(4) { order: 5; }
+}
+@media (max-width: 760px) {
+  .paper-panel .t-ttl { max-width: calc(100% - 20px); gap: 6px; }
+  .paper-panel .t-ttl .d { display: none; }
+}
+
+/* ---------- TradingView embed ---------- */
+.chart-stage { position: relative; height: clamp(360px, 36vw, 480px); overflow: hidden; border: 1px solid var(--t-faint); border-radius: 12px; background: var(--t-bg); }
+.chart-stage.t-tv, .chart-stage.paper-tv { height: 420px; }
+.tradingview-widget-container, .tradingview-widget-container__widget { width: 100%; height: 100%; }
+.chart-state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; padding: 24px; background: var(--t-bg); color: var(--fg-3); text-align: center; }
+.chart-state strong { color: var(--t-text); font-size: 15px; font-weight: 500; }
+.chart-state span { max-width: 384px; font-size: 13px; }
+.chart-state a { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--t-text); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.chart-state a:hover { text-decoration-color: currentColor; }
+
+/* ---------- loading skeleton ---------- */
+.sk { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--t-row) 25%, var(--t-hover) 50%, var(--t-row) 75%); background-size: 200% 100%; animation: sk-shimmer 1.4s ease-in-out infinite; }
+@keyframes sk-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+
+/* ---------- LP Toolkit results ---------- */
+.toolkit-loading { display: grid; gap: 16px; }
+.toolkit-empty { padding-block: 20px; color: var(--fg-3); font-size: 14px; line-height: 20px; }
+.toolkit-note { color: var(--fg-3); }
+.toolkit-pool-link { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; }
+.toolkit-pool-link svg { color: var(--fg-3); }
+.toolkit-pool-link:hover, .toolkit-pool-link:hover svg { color: var(--t-text); }
+.toolkit-more { padding: 12px 0 0; }
+.toolkit-watch-count { font-size: 12px; font-weight: 400; color: var(--t-dim); }
+.pair-reset { align-self: center; gap: 6px; }
+
+/* ---------- Arena ---------- */
+.paper-panel .t-ttl-r:empty { display: none; }

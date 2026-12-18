@@ -2,149 +2,206 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { CandleChart } from "./chart";
-import { makeCandles, signalsFrom } from "@/lib/omnifi/candles";
-import { paperNet } from "@/lib/omnifi/calc";
-import { FALLBACK, TOKENS } from "@/lib/omnifi/constants";
-import { amt, pct, px, remain, tone, when } from "@/lib/omnifi/format";
-import { useOmni } from "@/lib/omnifi/store";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useHlCandles, type HlFrame } from "@/lib/omnifi/useHlCandles";
+import { useMarket } from "@/lib/omnifi/market";
+import { PAPER_START_BALANCE, freshQuote, openPaperCall, paperNet, paperStats, settlePaperCalls } from "@/lib/omnifi/paperTrade";
+import { signalsFrom } from "@/lib/omnifi/signals";
+import { TOKENS } from "@/lib/omnifi/tokens";
+import { tradingViewChartUrl, tradingViewSymbol } from "@/lib/omnifi/tradingView";
+import { usePaper } from "@/lib/omnifi/usePaper";
+import { useLocalValue } from "@/lib/omnifi/useLocalValue";
+import { signWalletMessage, useSession } from "@/lib/omnifi/wallet";
+import { ArenaChart } from "./arena-chart";
+import { InfoButton } from "./info";
+import { TradingViewEmbed } from "./trading-view";
 
-function firstQuery(q: Record<string, string | string[] | undefined> | undefined, key: string) {
+const ASSETS = TOKENS;
+const IDS: string[] = ASSETS.map((asset) => asset.id);
+const FRAMES: HlFrame[] = ["1m", "30m", "1h"];
+const TV_INTERVAL: Record<HlFrame, string> = { "1m": "1", "30m": "30", "1h": "60" };
+const currency = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const amount = (value: number | null | undefined) =>
+  value != null && Number.isFinite(value) ? `${value < 0 ? "−" : ""}$${currency.format(Math.abs(value))}` : "—";
+const signed = (value: number | null | undefined) => (value != null && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${amount(value)}` : "—");
+const price = (value: number | null | undefined) =>
+  value != null && Number.isFinite(value) && value > 0
+    ? `$${value.toLocaleString("en-US", { minimumFractionDigits: value < 0.001 ? 8 : value < 1 ? 4 : 2, maximumFractionDigits: value < 0.001 ? 8 : value < 1 ? 4 : 2 })}`
+    : "—";
+const percent = (value: number | null | undefined) => (value != null && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${value.toFixed(2)}%` : "—");
+const remaining = (ms: number) => `${Math.floor(Math.max(0, ms) / 60_000)}:${String(Math.floor((Math.max(0, ms) % 60_000) / 1000)).padStart(2, "0")}`;
+const tradeTime = (value: number | undefined) =>
+  value != null && Number.isFinite(value) ? new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—";
+const tone = (value: number | null | undefined) => ((value ?? 0) > 0 ? "g" : (value ?? 0) < 0 ? "r" : "");
+
+type Query = Record<string, string | string[] | undefined> | undefined;
+const first = (q: Query, key: string) => {
   const v = q?.[key];
   return Array.isArray(v) ? v[0] : v;
+};
+const typing = (target: EventTarget | null) => {
+  const el = target as HTMLElement | null;
+  return !!el && (/INPUT|TEXTAREA|SELECT|BUTTON|A/.test(el.tagName) || el.isContentEditable);
+};
+
+const noop = () => () => {};
+
+/** Saved calls and the wallet only exist in the browser, so the Arena itself mounts after hydration. */
+export function ArenaView({ mode, asset, query }: { mode: "lobby" | "history" | "trade"; asset?: string; query?: Query }) {
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
+  return mounted ? (
+    <Arena mode={mode} routeAsset={asset} query={query} />
+  ) : (
+    <section className="view on" id="v-arena">
+      <div className="t-intro">
+        <h1>Arena</h1>
+      </div>
+    </section>
+  );
 }
 
-export function ArenaView({
-  mode,
-  asset,
-  query,
-}: {
-  mode: "lobby" | "history" | "trade";
-  asset?: string;
-  query?: Record<string, string | string[] | undefined>;
-}) {
-  const { s, patch, settlePaper, openCall, closeCall } = useOmni();
+function Arena({ mode, routeAsset, query }: { mode: "lobby" | "history" | "trade"; routeAsset?: string; query?: Query }) {
   const router = useRouter();
+  const { session } = useSession();
+  const wallet = session?.address ?? null;
+  const market = useMarket();
+  const { paper, setPaper, now, syncReady, syncError, syncNow } = usePaper(wallet, session?.canSign ? signWalletMessage : null, market.quotes);
+
   const isHistory = mode === "history";
   const isArena = mode === "trade";
+  const [savedAsset, setSavedAsset] = useLocalValue("omnifi-arena-asset", "SOL");
+  const [savedDuration, setSavedDuration] = useLocalValue("omnifi-arena-duration", "5");
+  const selected = IDS.includes(savedAsset) ? savedAsset : "SOL";
+  const duration = savedDuration === "15" ? 15 : 5;
+  const asset = routeAsset && IDS.includes(routeAsset) ? routeAsset : selected;
+
+  // A plan handed over from the Perp Planner (/arena/SOL?side=short&lev=10&margin=490) pre-fills leverage and margin.
+  const planLeverage = Math.round(Number(first(query, "lev")));
+  const planMargin = Number(first(query, "margin"));
+  const planSide = first(query, "side") === "long" ? "up" : first(query, "side") === "short" ? "down" : null;
+  const [frame, setFrame] = useState<HlFrame>("1m");
+  const [chartMode, setChartMode] = useState<"tradingview" | "candles">("tradingview");
+  const [leverage, setLeverage] = useState(planLeverage >= 1 ? Math.min(30, planLeverage) : 1);
+  const [margin, setMargin] = useState(() => (planMargin >= 0.5 ? String(Math.min(planMargin, paper.balance)) : "50"));
+  const [stop, setStop] = useState(15);
+  const [take, setTake] = useState(30);
+  const [error, setError] = useState("");
+
+  // Entering a market makes it the selected one, so "Change market" returns to the lobby on it.
+  useEffect(() => {
+    if (routeAsset && IDS.includes(routeAsset)) setSavedAsset(routeAsset);
+  }, [routeAsset, setSavedAsset]);
+
+  const quote = market.quotes[asset];
+  const chartSymbol = tradingViewSymbol("binance", asset, "USDT");
+  const chartUrl = chartSymbol ? tradingViewChartUrl(chartSymbol) : "https://www.tradingview.com/";
+  const candleState = useHlCandles(asset, frame, isArena);
+  const signals = useMemo(() => signalsFrom(candleState.candles), [candleState.candles]);
+  const openCalls = paper.calls.filter((call) => call.status === "open");
+  const callMargin = Number(margin);
+  const fresh = freshQuote(quote, now);
+  const canCall = !!syncReady && fresh && callMargin >= 0.5 && callMargin <= paper.balance;
+  const stats = paperStats(paper.calls);
+  const completedCount = stats.wins + stats.losses + stats.draws;
+  const settledCalls = paper.calls
+    .filter((call) => call.status === "settled")
+    .sort((a, b) => (b.settledAt || b.openedAt || 0) - (a.settledAt || a.openedAt || 0));
+
+  const open = (direction: "up" | "down") => {
+    if (!canCall) {
+      setError(fresh ? "Margin must be between $0.50 and your available paper balance." : "Wait for a fresh market quote before opening a call.");
+      return;
+    }
+    setPaper((previous) => openPaperCall(previous, { asset, direction, margin: callMargin, leverage, stop, take, duration }, quote, now));
+    setError("");
+  };
+  const close = (id: string) => {
+    const call = paper.calls.find((item) => item.id === id);
+    if (!freshQuote(call ? market.quotes[call.asset] : undefined, now)) {
+      setError("Wait for a fresh quote to close this call.");
+      return;
+    }
+    setPaper((previous) => settlePaperCalls(previous, market.quotes, now, id));
+    setError("");
+  };
 
   useEffect(() => {
-    if (asset && TOKENS.some((t) => t.id === asset)) patch({ paperAsset: asset });
-    const lev = firstQuery(query, "lev");
-    const margin = firstQuery(query, "margin");
-    if (lev) patch({ pLev: Math.max(1, Math.min(30, Math.round(+lev) || 1)) });
-    if (margin) patch({ pMargin: Math.max(0.5, Math.min(s.paper.balance, +margin || 50)) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asset]);
-
-  useEffect(() => {
-    settlePaper();
-  }, [s.tick, settlePaper]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (e.altKey || e.ctrlKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
-      const key = /^[a-z]$/i.test(e.key)
-        ? e.shiftKey
-          ? e.key.toUpperCase()
-          : e.key.toLowerCase()
-        : e.key;
-      if (!isArena) {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || typing(event.target)) return;
+      const key = event.key;
+      if (!isArena && !isHistory) {
         if (key === "j" || key === "ArrowDown" || key === "k" || key === "ArrowUp") {
-          e.preventDefault();
-          const ids = TOKENS.map((t) => t.id);
-          const i = ids.indexOf(s.paperAsset as (typeof ids)[number]);
-          const next = ids[Math.max(0, Math.min(ids.length - 1, i + (key === "j" || key === "ArrowDown" ? 1 : -1)))];
-          patch({ paperAsset: next });
-        }
-        if (key === "ArrowLeft" || key === "ArrowRight") patch({ duration: s.duration === 5 ? 15 : 5 });
-        if (key === "Enter") router.push("/arena/" + s.paperAsset);
-      } else {
-        if (key === "m") router.push("/arena");
-        if (key === "u") openCall("up");
-        if (key === "d") openCall("down");
-        if (key === "1" || key === "2" || key === "3") {
-          patch({ pMargin: +(s.paper.balance * [0.1, 0.5, 1][+key - 1]).toFixed(2) });
-        }
-        if (key === "[" || key === "]") {
-          patch({ pLev: Math.max(1, Math.min(30, s.pLev + (key === "]" ? 1 : -1))) });
+          event.preventDefault();
+          const step = key === "j" || key === "ArrowDown" ? 1 : -1;
+          setSavedAsset(IDS[Math.max(0, Math.min(IDS.length - 1, IDS.indexOf(selected) + step))]);
         }
         if (key === "ArrowLeft" || key === "ArrowRight") {
-          e.preventDefault();
-          patch({ stop: Math.max(5, Math.min(50, s.stop + (key === "ArrowRight" ? 5 : -5))) });
+          event.preventDefault();
+          setSavedDuration(duration === 5 ? "15" : "5");
+        }
+        if (key === "Enter") router.push("/arena/" + selected);
+      } else if (isArena) {
+        if (key === "m") router.push("/arena");
+        if (key === "u" || key === "d") open(key === "u" ? "up" : "down");
+        if (key === "1" || key === "2" || key === "3") setMargin((paper.balance * [0.1, 0.5, 1][Number(key) - 1]).toFixed(2));
+        if (key === "[" || key === "]") setLeverage((current) => Math.max(1, Math.min(30, current + (key === "]" ? 1 : -1))));
+        if (key === "ArrowLeft" || key === "ArrowRight") {
+          event.preventDefault();
+          setStop((current) => Math.max(5, Math.min(50, current + (key === "ArrowRight" ? 5 : -5))));
         }
         if (key === "ArrowUp" || key === "ArrowDown") {
-          e.preventDefault();
-          patch({ take: Math.max(5, Math.min(100, s.take + (key === "ArrowUp" ? 5 : -5))) });
+          event.preventDefault();
+          setTake((current) => Math.max(5, Math.min(100, current + (key === "ArrowUp" ? 5 : -5))));
         }
-        if (key === "x") {
-          const open = s.paper.calls.find((c) => c.status === "open");
-          if (open) closeCall(open.id);
-        }
+        if (key === "x" && openCalls.length) close(openCalls[0].id);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [isArena, s, patch, router, openCall, closeCall]);
+  });
 
-  const settled = s.paper.calls.filter((c) => c.status === "settled");
-  const st = {
-    wins: settled.filter((c) => (c.pnl ?? 0) > 0).length,
-    losses: settled.filter((c) => (c.pnl ?? 0) < 0).length,
-    draws: settled.filter((c) => (c.pnl ?? 0) === 0).length,
-    net: settled.reduce((a, c) => a + (c.pnl ?? 0), 0),
-    n: settled.length,
-  };
-  const sorted = [...settled].sort((a, b) => (b.settledAt || 0) - (a.settledAt || 0));
-  const q = s.quotes[s.paperAsset] || { price: FALLBACK[s.paperAsset], chg: 0 };
-  const candles = useMemo(
-    () => makeCandles(q.price || FALLBACK[s.paperAsset] || 100, 88),
-    [q.price, s.paperAsset],
-  );
-  const last = candles[candles.length - 1];
-  const sig = signalsFrom(candles);
-  const open = s.paper.calls.filter((c) => c.status === "open");
-  const can = s.pMargin >= 0.5 && s.pMargin <= s.paper.balance && q.price > 0;
-  const [err, setErr] = useState("");
-
-  const place = (dir: "up" | "down") => {
-    const msg = openCall(dir);
-    setErr(msg ?? "");
-  };
+  const lastCandle = candleState.candles[candleState.candles.length - 1];
+  const cloudSaved = !!wallet && syncReady === wallet;
 
   return (
     <section className="view on" id="v-arena">
       <div className="t-intro">
         <h1>Arena</h1>
         <p>
-          Practice a price call with virtual money. Pick an asset, decide whether it will rise or fall, and set your
-          amount and time. Review the result in your trade history; no real funds or orders are involved.
+          Practice a price call with virtual money. Pick an asset, decide whether it will rise or fall, and set your amount and time. Review the result in
+          your trade history; no real funds or orders are involved.
         </p>
       </div>
       <div className="paper-modes">
         <span className="w">Arena</span>
-        <span className="d">
-          {isHistory ? "· completed calls" : isArena ? `· ${s.paperAsset}` : "· pick an asset"}
-        </span>
+        <span className="d">{isHistory ? "· completed calls" : isArena ? `· ${asset}` : "· pick an asset"}</span>
         <span className="paper-balance">
-          available <strong>{amt(s.paper.balance)}</strong> USDC
+          available <strong>{amount(paper.balance)}</strong> USDC
         </span>
       </div>
       <div className="paper-record">
-        <span className={st.wins ? "g" : "d"}>
-          {st.wins} {st.wins === 1 ? "win" : "wins"}
+        <span className={stats.wins ? "g" : "d"}>
+          {stats.wins} {stats.wins === 1 ? "win" : "wins"}
         </span>
-        <span className={st.losses ? "r" : "d"}>
-          {st.losses} {st.losses === 1 ? "loss" : "losses"}
+        <span className={stats.losses ? "r" : "d"}>
+          {stats.losses} {stats.losses === 1 ? "loss" : "losses"}
         </span>
         <span className="d">
-          {st.draws} {st.draws === 1 ? "draw" : "draws"}
+          {stats.draws} {stats.draws === 1 ? "draw" : "draws"}
         </span>
-        <span className={tone(st.net) || "d"}>net {amt(st.net)}</span>
-        <span className="d">· saved in this browser</span>
+        <span className={tone(stats.netPnl) || "d"}>net {signed(stats.netPnl)}</span>
+        <span className="d">· {cloudSaved ? "saved to the cloud" : "saved in this browser"}</span>
       </div>
+      {wallet && session?.canSign && syncReady === "local" ? (
+        <button type="button" className="t-link" onClick={syncNow}>
+          Sync paper trades to cloud
+        </button>
+      ) : null}
+      {syncError ? (
+        <p className="t-note r" role="status">
+          {syncError}
+        </p>
+      ) : null}
 
       {!isArena ? (
         <div id="paper-lobby">
@@ -153,7 +210,7 @@ export function ArenaView({
               Assets
             </Link>
             <Link href="/arena/history" aria-current={isHistory ? "page" : undefined}>
-              History <span>{st.n}</span>
+              History <span>{completedCount}</span>
             </Link>
           </nav>
           {!isHistory ? (
@@ -163,6 +220,9 @@ export function ArenaView({
                   <h2>
                     <b className="k">[1]</b> Assets
                   </h2>
+                  <InfoButton label="Assets">
+                    Pick the asset to call. Each asset keeps its own chart, signals and open calls; prices come from Hyperliquid perpetual markets.
+                  </InfoButton>
                   <span className="d">select a row, double-click to open</span>
                 </div>
                 <div className="t-scroll">
@@ -178,28 +238,26 @@ export function ArenaView({
                       </tr>
                     </thead>
                     <tbody>
-                      {TOKENS.map((t) => {
-                        const qq = s.quotes[t.id] || { price: FALLBACK[t.id], chg: 0 };
-                        const sel = t.id === s.paperAsset;
+                      {ASSETS.map((item) => {
+                        const row = market.quotes[item.id];
                         return (
                           <tr
-                            key={t.id}
-                            className={sel ? "sel" : ""}
-                            onClick={() => patch({ paperAsset: t.id })}
-                            onDoubleClick={() => router.push("/arena/" + t.id)}
+                            key={item.id}
+                            className={selected === item.id ? "sel" : ""}
+                            onClick={() => setSavedAsset(item.id)}
+                            onDoubleClick={() => router.push("/arena/" + item.id)}
                           >
-                            <td className="t-cur">{sel ? "›" : ""}</td>
+                            <td className="t-cur">{selected === item.id ? "›" : ""}</td>
                             <td className="l w">
-                              {t.symbol} {t.id}
+                              {item.symbol} {item.id}
                             </td>
-                            <td className="l d">{t.name}</td>
-                            <td>{qq.price ? "$" + px(qq.price) : "—"}</td>
-                            <td className={tone(qq.chg)}>{pct(qq.chg)}</td>
+                            <td className="l d">{item.name}</td>
+                            <td>{price(row?.price)}</td>
+                            <td className={(row?.changePct ?? 0) >= 0 ? "g" : "r"}>{percent(row?.changePct)}</td>
                             <td className="l d">
-                              {Number.isFinite(qq.chg) ? (
+                              {row && Number.isFinite(row.changePct) ? (
                                 <>
-                                  <span className={tone(qq.chg)}>{qq.chg >= 0 ? "▲" : "▼"}</span>{" "}
-                                  {Math.abs(qq.chg).toFixed(2)}% over 24h
+                                  <span className={row.changePct >= 0 ? "g" : "r"}>{row.changePct >= 0 ? "▲" : "▼"}</span> {Math.abs(row.changePct).toFixed(2)}% over 24h
                                 </>
                               ) : (
                                 "—"
@@ -212,7 +270,8 @@ export function ArenaView({
                   </table>
                 </div>
                 <p className="t-note">
-                  Binance spot prices when reachable, otherwise sample prices. Paper calls place no orders.
+                  {market.error && !market.latency ? "Hyperliquid prices are unavailable right now. " : ""}Hyperliquid perpetual mark prices, refreshed every 15 seconds.
+                  Paper calls place no orders.
                 </p>
               </section>
               <div className="t-grid t-g2 paper-lobby-bottom">
@@ -221,52 +280,45 @@ export function ArenaView({
                     <h2>
                       <b className="k">[2]</b> Duration
                     </h2>
+                    <InfoButton label="Duration">
+                      How long a call stays open before it settles at the market price: 5 or 15 minutes. A stop loss or take profit can close it earlier.
+                    </InfoButton>
                   </div>
                   <div className="t-chips paper-duration">
-                    {([5, 15] as const).map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        className="t-opt"
-                        aria-pressed={s.duration === d}
-                        onClick={() => patch({ duration: d })}
-                      >
-                        {d} min
+                    {([5, 15] as const).map((value) => (
+                      <button key={value} type="button" className="t-opt" aria-pressed={duration === value} onClick={() => setSavedDuration(String(value))}>
+                        {value} min
                       </button>
                     ))}
                   </div>
-                  <p className="t-note">
-                    The call settles on the first fresh quote after the timer, or earlier when a stop loss or take profit
-                    is reached.
-                  </p>
+                  <p className="t-note">The call settles on the first fresh quote after the timer, or earlier when a stop loss or take profit is reached.</p>
                 </section>
                 <section className="t-panel paper-panel">
                   <div className="t-ttl">
                     <h2>
                       <b className="k">[3]</b> Ready
                     </h2>
+                    <InfoButton label="Ready">
+                      Your paper balance and record so far. Every account starts with ${PAPER_START_BALANCE.toLocaleString("en-US")} of paper money; nothing here is real funds.
+                    </InfoButton>
                   </div>
                   <div className="t-stats t-cols-3 paper-ready-stats">
                     <div className="t-stat">
                       <div className="t">Balance</div>
-                      <div className="v num">{amt(s.paper.balance)}</div>
+                      <div className="v num">{amount(paper.balance)}</div>
                     </div>
                     <div className="t-stat">
                       <div className="t">Duration</div>
-                      <div className="v num">{s.duration}:00</div>
+                      <div className="v num">{duration}:00</div>
                     </div>
                     <div className="t-stat">
                       <div className="t">Asset</div>
-                      <div className="v">{s.paperAsset}</div>
+                      <div className="v">{selected}</div>
                     </div>
                   </div>
                   <div className="paper-enter">
-                    <button
-                      type="button"
-                      className="t-btn paper-primary"
-                      onClick={() => router.push("/arena/" + s.paperAsset)}
-                    >
-                      Enter arena · {s.paperAsset} {s.duration} min
+                    <button type="button" className="t-btn paper-primary" onClick={() => router.push("/arena/" + selected)}>
+                      Enter arena · {selected} {duration} min
                     </button>
                   </div>
                 </section>
@@ -278,13 +330,16 @@ export function ArenaView({
                 <h2>
                   <b className="k">[1]</b> Trade history
                 </h2>
+                <InfoButton label="Trade history">
+                  Your settled paper calls, newest first, with entry, exit, why each closed (timer, stop loss, take profit or closed early) and the result after the 10% fee on winning calls.
+                </InfoButton>
                 <span className="d">
-                  {sorted.length} completed {sorted.length === 1 ? "trade" : "trades"}
+                  {settledCalls.length} completed {settledCalls.length === 1 ? "trade" : "trades"}
                 </span>
               </div>
-              {sorted.length ? (
+              {settledCalls.length ? (
                 <div className="t-scroll">
-                  <table className="t-table num">
+                  <table className="t-table num paper-history">
                     <thead>
                       <tr>
                         <th className="l">closed</th>
@@ -295,26 +350,26 @@ export function ArenaView({
                         <th>exit</th>
                         <th>net P&amp;L</th>
                         <th className="l">result</th>
+                        <th className="l">opened</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {sorted.map((c) => (
-                        <tr key={c.id}>
-                          <td className="l d">{when(c.settledAt)}</td>
-                          <td className={`l ${c.direction === "up" ? "g" : "r"}`}>
-                            {c.asset} {c.direction === "up" ? "↑ up" : "↓ down"}
+                      {settledCalls.map((call) => (
+                        <tr key={call.id}>
+                          <td className="l d">{tradeTime(call.settledAt)}</td>
+                          <td className={`l ${call.direction === "up" ? "g" : "r"}`}>
+                            {call.asset} {call.direction === "up" ? "↑ up" : "↓ down"}
                           </td>
-                          <td>{amt(c.margin)}</td>
-                          <td>{c.leverage}×</td>
-                          <td>${px(c.entry)}</td>
-                          <td>${px(c.exit ?? 0)}</td>
-                          <td className={tone(c.pnl)}>{amt(c.pnl)}</td>
+                          <td>{amount(call.margin)}</td>
+                          <td>{call.leverage}×</td>
+                          <td>{price(call.entry)}</td>
+                          <td>{price(call.exit)}</td>
+                          <td className={tone(call.pnl) || "d"}>{signed(call.pnl)}</td>
                           <td className="l">
-                            <span className={tone(c.pnl)}>
-                              {(c.pnl ?? 0) > 0 ? "win" : (c.pnl ?? 0) < 0 ? "loss" : "draw"}
-                            </span>
-                            <span className="d"> · {c.reason}</span>
+                            <span className={tone(call.pnl)}>{(call.pnl ?? 0) > 0 ? "win" : (call.pnl ?? 0) < 0 ? "loss" : "draw"}</span>
+                            <span className="d"> · {call.reason}</span>
                           </td>
+                          <td className="l d">{tradeTime(call.openedAt)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -341,6 +396,16 @@ export function ArenaView({
                 <h2>
                   <b className="k">[1]</b> Chart
                 </h2>
+                <InfoButton label="Chart">
+                  Live chart of the selected asset. Switch the timeframe here; the market signals below are read from the same candles.
+                </InfoButton>
+                <span className="t-chips">
+                  {FRAMES.map((value) => (
+                    <button key={value} type="button" className="t-opt" aria-pressed={frame === value} onClick={() => setFrame(value)}>
+                      {value}
+                    </button>
+                  ))}
+                </span>
               </div>
               <div className="t-ttl-r">
                 <button type="button" className="t-link" onClick={() => router.push("/arena")}>
@@ -350,50 +415,91 @@ export function ArenaView({
               <div className="paper-chart-head">
                 <div>
                   <div className="w">
-                    {s.paperAsset} / USDC · 1m
+                    {chartMode === "tradingview" ? `${asset} / USDT · ${frame} · Binance spot` : `${asset} / USDC · ${frame} · Hyperliquid`} <span className="y">≈ indicative</span>
                   </div>
-                  <div className="d">
-                    {last ? `O $${px(last.o)}  H $${px(last.h)}  L $${px(last.l)}  C $${px(last.c)}` : "indicative candles"}
+                  <div className="d paper-ohlc">
+                    {chartMode === "tradingview"
+                      ? "TradingView chart · paper calls use the Hyperliquid mark price"
+                      : lastCandle
+                        ? `O ${price(lastCandle.open)}  H ${price(lastCandle.high)}  L ${price(lastCandle.low)}  C ${price(lastCandle.close)}`
+                        : "Loading candles…"}
                   </div>
                 </div>
                 <div className="paper-quote">
-                  <strong>{q.price ? "$" + px(q.price) : "—"}</strong>
-                  <span className={tone(q.chg)}>{pct(q.chg)} 24h</span>
+                  <strong>{price(quote?.price)}</strong>
+                  <span className={tone(quote?.changePct)}>{percent(quote?.changePct)} 24h</span>
                 </div>
               </div>
-              <CandleChart candles={candles} />
-              <p className="t-note">Calls settle on price samples taken every 15 seconds, so very fast wicks can be missed.</p>
+              <div className="t-chips paper-chart-modes" role="group" aria-label="Chart view">
+                <button type="button" className="t-opt" aria-pressed={chartMode === "tradingview"} onClick={() => setChartMode("tradingview")}>
+                  TradingView
+                </button>
+                <button type="button" className="t-opt" aria-pressed={chartMode === "candles"} onClick={() => setChartMode("candles")}>
+                  Hyperliquid candles
+                </button>
+                {chartMode === "tradingview" ? (
+                  <a className="t-link" href={chartUrl} target="_blank" rel="noopener noreferrer">
+                    open full chart ↗
+                  </a>
+                ) : null}
+              </div>
+              {chartMode === "tradingview" ? (
+                <TradingViewEmbed symbol={chartSymbol} interval={TV_INTERVAL[frame]} className="t-tv paper-tv" />
+              ) : (
+                <ArenaChart candles={candleState.candles} mark={quote?.price} frame={frame} />
+              )}
+              <p className="t-note">
+                {chartMode === "tradingview"
+                  ? "TradingView shows Binance spot prices, which may differ from the Hyperliquid perpetual mark quote. "
+                  : "Hyperliquid trade candles and perpetual mark quote. "}
+                Calls settle on price samples taken every 15 seconds, so very fast wicks can be missed. {candleState.error && "Hyperliquid candles are temporarily unavailable."}
+              </p>
             </section>
             <section className="t-panel paper-panel">
               <div className="t-ttl">
                 <h2>
                   <b className="k">[2]</b> Market signals
                 </h2>
+                <InfoButton label="Market signals">
+                  Five simple checks on the chart’s recent candles: overall change, whether the recent average is above the older one, price vs the average, and longer and shorter moves. They describe the past and do not predict the next move.
+                </InfoButton>
               </div>
-              <div className={`t-ttl-r ${sig.filter((x) => x.up).length >= 3 ? "g" : "r"}`}>
-                {sig.length ? `${sig.filter((x) => x.up).length} of 5 point up` : "waiting for candles"}
+              <div className={`t-ttl-r ${signals.length ? (signals.filter((signal) => signal.up).length >= 3 ? "g" : "r") : "d"}`}>
+                {signals.length ? `${signals.filter((signal) => signal.up).length} of 5 point up` : "waiting for candles"}
               </div>
-              <div className="paper-signals">
-                {sig.map((x) => (
-                  <div key={x.name}>
-                    <span className="d">{x.name}</span>
-                    <strong className={x.up ? "g" : "r"}>
-                      {x.up ? "▲" : "▼"} {x.value}
-                    </strong>
-                  </div>
-                ))}
-              </div>
+              {signals.length ? (
+                <div className="paper-signals">
+                  {signals.map((signal) => (
+                    <div key={signal.name}>
+                      <span className="d">{signal.name}</span>
+                      <strong className={signal.up ? "g" : "r"}>
+                        {signal.up ? "▲" : "▼"} {signal.value}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="t-note">Collecting at least 60 closed candles for the selected timeframe.</p>
+              )}
             </section>
-            {open.length ? (
+            {openCalls.length > 0 ? (
               <section className="t-panel paper-panel">
                 <div className="t-ttl">
                   <h2>
                     <b className="k">[4]</b> Your calls
                   </h2>
-                  <span className="d">{open.length} open</span>
+                  <InfoButton label="Your calls">
+                    Calls still open on this asset, with their live result. Each settles when its timer ends, its stop loss or take profit is hit, or you close it early.
+                  </InfoButton>
+                  <span className="d">{openCalls.length} open</span>
+                </div>
+                <div className="t-ttl-r">
+                  <Link className="t-link" href="/arena/history">
+                    history ↗
+                  </Link>
                 </div>
                 <div className="t-scroll">
-                  <table className="t-table num">
+                  <table className="t-table num paper-calls">
                     <thead>
                       <tr>
                         <th className="l">Call</th>
@@ -408,25 +514,25 @@ export function ArenaView({
                       </tr>
                     </thead>
                     <tbody>
-                      {open.map((c) => {
-                        const nowQ = s.quotes[c.asset]?.price;
-                        const pnl = nowQ ? paperNet(c, nowQ) : null;
+                      {openCalls.map((call) => {
+                        const current = market.quotes[call.asset];
+                        const pnl = paperNet(call, current?.price);
                         return (
-                          <tr key={c.id}>
-                            <td className={`l ${c.direction === "up" ? "g" : "r"}`}>
-                              {c.asset} {c.direction === "up" ? "↑ up" : "↓ down"}
+                          <tr key={call.id}>
+                            <td className={`l ${call.direction === "up" ? "g" : "r"}`}>
+                              {call.asset} {call.direction === "up" ? "↑ up" : "↓ down"}
                             </td>
-                            <td>{amt(c.margin)}</td>
-                            <td>{c.leverage}×</td>
+                            <td>{amount(call.margin)}</td>
+                            <td>{call.leverage}×</td>
                             <td className="d">
-                              {c.stop}% / {c.take}%
+                              {call.stop}% / {call.take}%
                             </td>
-                            <td>${px(c.entry)}</td>
-                            <td>{nowQ ? "$" + px(nowQ) : "—"}</td>
-                            <td className={tone(pnl)}>{amt(pnl)}</td>
-                            <td className="l d">{remain(c.expiresAt - (s.now || c.expiresAt))} left</td>
+                            <td>{price(call.entry)}</td>
+                            <td>{price(current?.price)}</td>
+                            <td className={tone(pnl) || "d"}>{signed(pnl)}</td>
+                            <td className="l d">{remaining(call.expiresAt - now)} left</td>
                             <td>
-                              <button type="button" className="t-link" onClick={() => closeCall(c.id)}>
+                              <button type="button" className="t-link" onClick={() => close(call.id)}>
                                 close
                               </button>
                             </td>
@@ -443,15 +549,14 @@ export function ArenaView({
                 <h2>
                   <b className="k">[5]</b> Strategy
                 </h2>
+                <InfoButton label="Strategy">Automated strategies that place paper calls for you are planned but not available yet.</InfoButton>
               </div>
               <div className="t-ttl-r">
                 <span className="d">coming soon</span>
               </div>
               <div className="paper-strategy-soon">
                 <strong>Rule-based paper sessions</strong>
-                <p className="t-note">
-                  Predefined strategies and a no-code rule builder will run here as automated paper sessions.
-                </p>
+                <p className="t-note">Predefined strategies and a no-code rule builder will run here as automated paper sessions.</p>
               </div>
             </section>
           </div>
@@ -461,11 +566,20 @@ export function ArenaView({
                 <h2>
                   <b className="k">[3]</b> Paper call
                 </h2>
+                <InfoButton label="Paper call">
+                  Call the price up or down with paper money: choose margin, leverage (1–30×), stop loss and take profit. Losses are capped at your stop loss and gains at your take profit; a 10% fee comes off winning calls. Settles at the live price when the timer ends.
+                </InfoButton>
               </div>
-              <div className="t-ttl-r">{s.duration} min</div>
+              <div className="t-ttl-r">{duration} min</div>
+              {planSide ? (
+                <p className="t-note" role="status">
+                  Carried from Perp Planner: {first(query, "side")} {planLeverage}× on {asset}, so the matching call is <span className="w">{planSide}</span>.
+                  {planLeverage > 30 ? <> Paper calls go up to 30×, so leverage was capped at 30×.</> : null}
+                </p>
+              ) : null}
               <div className="t-row t-row-top">
                 <span className="w">Leverage</span>
-                <span className="w num">{s.pLev}×</span>
+                <span className="w num">{leverage}×</span>
               </div>
               <input
                 className="t-range"
@@ -473,89 +587,78 @@ export function ArenaView({
                 min={1}
                 max={30}
                 step={1}
-                value={s.pLev}
+                value={leverage}
                 aria-label="Leverage"
-                style={{ ["--range-fill" as string]: ((s.pLev - 1) / (30 - 1)) * 100 + "%" }}
-                onChange={(e) => patch({ pLev: +e.target.value })}
+                style={{ ["--range-fill" as string]: `${((leverage - 1) / 29) * 100}%` }}
+                onChange={(event) => setLeverage(Number(event.target.value))}
               />
               <div className="t-row t-row-flush d">
                 <span>1×</span>
                 <span>30×</span>
               </div>
               <p className="t-note">
-                Exposure <span className="w">{amt(s.pMargin * s.pLev)}</span>
+                Exposure <span className="w">{amount(callMargin * leverage)}</span>
               </p>
               <div className="t-hr" />
-              <label className="t-lbl" htmlFor="pmargin">
+              <label className="t-lbl" htmlFor="paper-margin">
                 Margin
               </label>
               <div className="t-fld">
                 <span className="d">$</span>
-                <input
-                  id="pmargin"
-                  type="number"
-                  inputMode="decimal"
-                  min={0.5}
-                  step="any"
-                  value={s.pMargin}
-                  onChange={(e) => patch({ pMargin: +e.target.value })}
-                />
+                <input id="paper-margin" type="number" inputMode="decimal" min={0.5} step="any" value={margin} onChange={(event) => setMargin(event.target.value)} />
               </div>
               <div className="t-chips paper-presets">
-                {[
-                  [0.1, "10%"],
-                  [0.5, "50%"],
-                  [1, "Max"],
-                ].map(([share, label]) => (
-                  <button
-                    key={label}
-                    type="button"
-                    className="t-opt"
-                    onClick={() => patch({ pMargin: +(s.paper.balance * (share as number)).toFixed(2) })}
-                  >
+                {(
+                  [
+                    ["10%", 0.1],
+                    ["50%", 0.5],
+                    ["Max", 1],
+                  ] as const
+                ).map(([label, share]) => (
+                  <button type="button" className="t-opt" key={label} onClick={() => setMargin((paper.balance * share).toFixed(2))}>
                     {label}
                   </button>
                 ))}
               </div>
-              <p className="t-note">{amt(s.paper.balance)} available</p>
+              <p className="t-note">{amount(paper.balance)} available</p>
               <div className="t-hr" />
               <div className="t-row t-row-top">
-                <label className="w" htmlFor="pstop">
+                <label className="w" htmlFor="paper-stop">
                   Stop loss
                 </label>
-                <span className="r num">{s.stop}%</span>
+                <span className="r num">{stop}%</span>
               </div>
               <input
                 className="t-range"
-                id="pstop"
+                id="paper-stop"
                 type="range"
                 min={5}
                 max={50}
                 step={5}
-                value={s.stop}
-                style={{ ["--range-fill" as string]: ((s.stop - 5) / (50 - 5)) * 100 + "%" }}
-                onChange={(e) => patch({ stop: +e.target.value })}
+                value={stop}
+                style={{ ["--range-fill" as string]: `${((stop - 5) / 45) * 100}%` }}
+                onChange={(event) => setStop(Number(event.target.value))}
               />
               <div className="t-row t-row-flush d">
                 <span>5% of margin</span>
                 <span>50% of margin</span>
               </div>
-              <div className="t-row" style={{ marginTop: 16 }}>
-                <label className="w" htmlFor="ptake">
+              <div className="t-row paper-take-row">
+                <label className="w" htmlFor="paper-take">
                   Take profit
                 </label>
-                <span className="g num">{s.take}%</span>
+                <span className="g num">{take}%</span>
               </div>
               <input
                 className="t-range"
-                id="ptake"
+                id="paper-take"
                 type="range"
                 min={5}
                 max={100}
                 step={5}
-                value={s.take}
-                style={{ ["--range-fill" as string]: ((s.take - 5) / (100 - 5)) * 100 + "%" }}
-                onChange={(e) => patch({ take: +e.target.value })}
+                value={take}
+                style={{ ["--range-fill" as string]: `${((take - 5) / 95) * 100}%` }}
+                onChange={(event) => setTake(Number(event.target.value))}
               />
               <div className="t-row t-row-flush d">
                 <span>5% of margin</span>
@@ -564,19 +667,19 @@ export function ArenaView({
               <div className="paper-outcomes">
                 <div>
                   <span>Worst case loss</span>
-                  <strong className="r">{amt((s.pMargin * s.stop) / 100)}</strong>
-                  <small>@ {(s.stop / s.pLev).toFixed(2)}% price move</small>
+                  <strong className="r">{amount((callMargin * stop) / 100)}</strong>
+                  <small>@ {(stop / leverage).toFixed(2)}% price move</small>
                 </div>
                 <div>
                   <span>Take profit after fee</span>
-                  <strong className="g">{amt((s.pMargin * s.take) / 100 * 0.9)}</strong>
-                  <small>@ {(s.take / s.pLev).toFixed(2)}% price move</small>
+                  <strong className="g">{amount(((callMargin * take) / 100) * 0.9)}</strong>
+                  <small>@ {(take / leverage).toFixed(2)}% price move</small>
                 </div>
               </div>
               <div className="paper-facts">
                 <div>
                   <span>Settles in</span>
-                  <b>{s.duration}:00</b>
+                  <b>{duration}:00</b>
                 </div>
                 <div>
                   <span>Settlement</span>
@@ -588,19 +691,20 @@ export function ArenaView({
                 </div>
               </div>
               <div className="paper-call-buttons">
-                <button type="button" className="paper-call-button up" disabled={!can} onClick={() => place("up")}>
-                  ↑ Will go up<small>higher in {s.duration} min</small>
+                <button type="button" className={`paper-call-button up${planSide === "up" ? " is-planned" : ""}`} disabled={!canCall} onClick={() => open("up")}>
+                  ↑ Will go up<small>higher in {duration} min</small>
                 </button>
-                <button type="button" className="paper-call-button down" disabled={!can} onClick={() => place("down")}>
-                  ↓ Will go down<small>lower in {s.duration} min</small>
+                <button type="button" className={`paper-call-button down${planSide === "down" ? " is-planned" : ""}`} disabled={!canCall} onClick={() => open("down")}>
+                  ↓ Will go down<small>lower in {duration} min</small>
                 </button>
               </div>
-              <p className={`t-note r${err ? "" : " hidden"}`} id="paper-err" role="alert">
-                {err}
-              </p>
+              {error ? (
+                <p className="t-note r" role="alert">
+                  {error}
+                </p>
+              ) : null}
               <p className="t-note">
-                <span className={q.price ? "g" : "y"}>●</span> Price{" "}
-                <span className="w num">{q.price ? "$" + px(q.price) : "—"}</span>
+                <span className={fresh ? "g" : "y"}>●</span> {fresh ? "live" : market.error ? "unavailable" : "waiting for"} price <span className="w num">{price(quote?.price)}</span> · Hyperliquid
               </p>
             </section>
           </div>

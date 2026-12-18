@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-export function InfoButton({ text, label }: { text: string; label: string }) {
+export function InfoButton({ text, label, children }: { text?: string; label: string; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -31,7 +31,7 @@ export function InfoButton({ text, label }: { text: string; label: string }) {
         i
       </button>
       <div ref={pop} className={`t-info-pop${open ? " on" : ""}`}>
-        {text}
+        {children ?? text}
       </div>
     </span>
   );

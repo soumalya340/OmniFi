@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect } from "react";
 import { NAV } from "@/lib/omnifi/constants";
+import { useMarket } from "@/lib/omnifi/market";
 import { useOmni } from "@/lib/omnifi/store";
+import { useWatchlist } from "@/lib/omnifi/watchlist";
 import { rememberAfterConnect, useSession } from "@/lib/omnifi/wallet";
 import { WalletMenu } from "./wallet-menu";
 
@@ -20,7 +22,9 @@ function viewFromPath(path: string) {
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { s, patch, persist, setHelp, toggleCollapsed } = useOmni();
+  const { s, setHelp, toggleCollapsed } = useOmni();
+  const market = useMarket();
+  const watching = useWatchlist().list.length;
   const { ready, session } = useSession();
   const view = viewFromPath(path);
   // The landing page and the connect screen share the full-bleed layout without the sidebar.
@@ -69,30 +73,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
         router.push(routes[key]);
         return;
       }
-      if (view === "perp-planner") {
-        if (key === "l") patch({ side: "long" });
-        if (key === "s") patch({ side: "short" });
-        if (key === "+" || key === "=") patch({ lev: Math.min(250, s.lev + 1) });
-        if (key === "-") patch({ lev: Math.max(1, s.lev - 1) });
-        if (key === "0") patch({ scen: s.mark });
-        if (key === "c") document.getElementById("copy-link")?.click();
-        if (key === "p") {
-          const href = document.getElementById("to-paper")?.getAttribute("href");
-          if (href) router.push(href);
-        }
-        if (key === "ArrowLeft" || key === "ArrowRight") {
-          e.preventDefault();
-          patch({ scen: Math.max(0.0001, s.scen * (key === "ArrowRight" ? 1.01 : 0.99)) });
-        }
-        if (/^[1-8]$/.test(key)) {
-          document.getElementById("panel-" + key)?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-        persist();
-      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [view, s, patch, persist, router, setHelp]);
+  }, [s.helpOpen, router, setHelp]);
 
   return (
     <div className={`t-app${onHome ? " on-home" : ""}`}>
@@ -123,7 +107,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             >
               <b>[{item.shortcut}]</b> {item.label}
               {item.view === "watchlist" ? (
-                <span className="t-nav-count">{s.watch.length ? `[${s.watch.length}]` : ""}</span>
+                <span className="t-nav-count">{watching ? `[${watching}]` : ""}</span>
               ) : null}
             </Link>
             </Fragment>
@@ -138,17 +122,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="t-hdr-r">
           <div className="t-net">
             <div>
-              <span className={`t-sq${s.netDown ? " is-down" : ""}`} />
+              <span className={`t-sq${market.error ? " is-down" : ""}`} />
               <span className="w">Price feed</span>
             </div>
             <div>
               <span className="w">
-                {s.netDown ? (
+                {market.error ? (
                   <>
-                    <span className="r">offline</span> · sample prices
+                    <span className="r">offline</span> · retrying
                   </>
+                ) : market.latency !== null ? (
+                  `live · ${market.latency} ms`
                 ) : (
-                  s.latency
+                  "connecting…"
                 )}
               </span>
             </div>
