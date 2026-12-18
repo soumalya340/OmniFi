@@ -1,88 +1,160 @@
 "use client";
 
 import Link from "next/link";
+import { tradeAt } from "@/lib/omnifi/calc";
+import { amt, fmt } from "@/lib/omnifi/format";
+
+const EXAMPLE = { margin: 500, leverage: 5, entry: 142.3, close: 151.8 };
+
+const TOOLS = [
+  {
+    href: "/perp-planner",
+    name: "Trade Planner",
+    body: "Enter margin, leverage, entry and closing price to see estimated P&L and the liquidation price.",
+  },
+  {
+    href: "/arena",
+    name: "Arena",
+    body: "Call an asset up or down with virtual money, then review the result in your history.",
+  },
+  {
+    href: "/lp-toolkit",
+    name: "Toolkit",
+    body: "Find the deepest liquidity pools across DEXes and keep them on a watchlist to compare.",
+  },
+];
+
+const NEXT = [
+  {
+    name: "Vault Multisig",
+    body: "A shared Squads vault. Members propose and approve, and the vault itself signs, so funds never leave it.",
+  },
+  {
+    name: "Privacy Rails",
+    body: "Shield any Solana wallet through Privacy Cash and receive ETH on Robinhood from a fresh, temporary Base address.",
+  },
+  {
+    name: "Hooks",
+    body: "Automated actions and conditional rules that run on the vault.",
+  },
+];
+
+function Est() {
+  return <span className="o-est">est.</span>;
+}
+
+function PlannerPreview() {
+  const t = tradeAt(EXAMPLE.leverage, EXAMPLE.entry, EXAMPLE.entry, EXAMPLE.margin, "long");
+  const out = t.atPrice(EXAMPLE.close)!;
+  const lo = t.liquidation * 0.96;
+  const hi = EXAMPLE.close * 1.03;
+  const at = (p: number) => `${((p - lo) / (hi - lo)) * 100}%`;
+
+  return (
+    <figure className="o-plan" aria-label="Example Trade Planner estimate">
+      <header className="o-plan-head">
+        <span className="o-plan-pair">SOL-PERP</span>
+        <span className="o-plan-side">Long {EXAMPLE.leverage}×</span>
+      </header>
+
+      <dl className="o-plan-rows">
+        <div>
+          <dt>Margin</dt>
+          <dd>{amt(t.margin)}</dd>
+        </div>
+        <div>
+          <dt>Position size</dt>
+          <dd>{amt(t.notional)}</dd>
+        </div>
+        <div>
+          <dt>Entry</dt>
+          <dd>{amt(EXAMPLE.entry)}</dd>
+        </div>
+        <div>
+          <dt>Closing price</dt>
+          <dd>{amt(EXAMPLE.close)}</dd>
+        </div>
+      </dl>
+
+      <div className="o-plan-result">
+        <p className="o-plan-label">P&amp;L at closing price</p>
+        <p className="o-plan-pnl">
+          +{amt(out.gross)} <Est />
+        </p>
+        <p className="o-plan-roe">+{fmt(out.roe, 1)}% on margin</p>
+      </div>
+
+      <div className="o-plan-range">
+        <div className="o-plan-track" aria-hidden="true">
+          <span className="o-plan-room" style={{ left: at(t.liquidation), right: `calc(100% - ${at(EXAMPLE.entry)})` }} />
+          <span className="o-plan-tick is-liq" style={{ left: at(t.liquidation) }} />
+          <span className="o-plan-tick" style={{ left: at(EXAMPLE.entry) }} />
+          <span className="o-plan-tick is-close" style={{ left: at(EXAMPLE.close) }} />
+        </div>
+        <div className="o-plan-scale">
+          <span>
+            Liquidation {amt(t.liquidation)} <Est />
+          </span>
+          <span>{fmt(t.distancePercent, 1)}% below entry</span>
+        </div>
+      </div>
+
+      <figcaption className="o-plan-note">Example inputs. Nothing is sent to an exchange.</figcaption>
+    </figure>
+  );
+}
 
 export function HomeView() {
   return (
     <section className="view on" id="v-home">
       <div className="o-hero">
-        <p className="o-eyebrow">Three Solana trading tools, one place</p>
-        <h1>
-          Plan and Execute
-          <br />
-          <em>onchain with clarity.</em>
-        </h1>
-        <p className="o-lede">
-          Plan leveraged trades, practise them risk-free, and find the deepest liquidity pools — all in one place.
-          Estimates only, no real orders.
-        </p>
-        <div className="o-cta">
-          <Link className="o-launch" href="/perp-planner">
-            Launch app{" "}
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 12h14" />
-              <path d="m12 5 7 7-7 7" />
-            </svg>
-          </Link>
+        <div className="o-hero-copy">
+          <h1>Plan a Solana trade before you place it</h1>
+          <p className="o-lede">
+            See the P&amp;L and liquidation price of a leveraged perp, practise price calls with virtual money, and
+            find the deepest liquidity pools across DEXes.
+          </p>
+          <div className="o-cta">
+            <Link className="o-launch" href="/perp-planner">
+              Open Trade Planner
+            </Link>
+            <a className="o-more" href="#o-features">
+              See all tools
+            </a>
+          </div>
         </div>
+        <PlannerPreview />
       </div>
 
       <div className="o-feats" id="o-features">
-        <div className="o-feats-head">
-          <span>Current features</span>
-          <span>3 products</span>
-        </div>
-        <div className="o-feat-list">
-          <article className="o-feat is-here">
-            <span className="o-feat-n">01</span>
-            <h3>Trade Planner</h3>
-            <p>
-              Plan a leveraged perp. Enter margin, leverage, entry and closing price to see estimated P&amp;L and
-              liquidation. No real orders.
-            </p>
-          </article>
-          <article className="o-feat is-here">
-            <span className="o-feat-n">02</span>
-            <h3>Arena</h3>
-            <p>Practise a price call with virtual money. Pick an asset, call it up or down, and review the result in your history.</p>
-          </article>
-          <article className="o-feat is-here">
-            <span className="o-feat-n">03</span>
-            <h3>Toolkit</h3>
-            <p>Find the deepest liquidity pools across DEXes and keep them on a watchlist for comparison.</p>
-          </article>
-        </div>
-        <p className="o-split">Estimates only — no real orders placed.</p>
+        <h2 className="o-sec">Tools</h2>
+        <ul className="o-tools">
+          {TOOLS.map((tool) => (
+            <li key={tool.href}>
+              <Link className="o-tool" href={tool.href}>
+                <h3>{tool.name}</h3>
+                <p>{tool.body}</p>
+                <span className="o-tool-go">
+                  Open
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 12h14" />
+                    <path d="m12 5 7 7-7 7" />
+                  </svg>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
 
         <div className="o-soon">
-          <div className="o-feats-head">
-            <span>Coming soon</span>
-          </div>
+          <h2 className="o-sec">In progress</h2>
           <div className="o-soon-grid">
-            <div className="o-soon-card">
-              <h4>
-                Vault Multisig <span>Soon</span>
-              </h4>
-              <p>
-                Your shared treasury. A Squads vault where members propose and approve, and the PDA itself signs. Funds
-                never leave it.
-              </p>
-            </div>
-            <div className="o-soon-card">
-              <h4>
-                Privacy Rails <span>Soon</span>
-              </h4>
-              <p>
-                Personal, single-signer. Connect any Solana wallet, shield it through Privacy Cash, and land as ETH on
-                Robinhood from a fresh temporary Base burner.
-              </p>
-            </div>
-            <div className="o-soon-card">
-              <h4>
-                Hooks <span>Soon</span>
-              </h4>
-              <p>Custom hooks for automated actions and conditional logic on the vault.</p>
-            </div>
+            {NEXT.map((item) => (
+              <div className="o-soon-item" key={item.name}>
+                <h4>{item.name}</h4>
+                <p>{item.body}</p>
+              </div>
+            ))}
           </div>
         </div>
       </div>

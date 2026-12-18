@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { NAV } from "@/lib/omnifi/constants";
 import { useOmni } from "@/lib/omnifi/store";
+import { WalletMenu } from "./wallet-menu";
 
 function viewFromPath(path: string) {
   if (path.startsWith("/perp-planner")) return "perp-planner";
@@ -17,7 +18,7 @@ function viewFromPath(path: string) {
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { s, patch, persist, setHelp, toggleTheme, toggleCollapsed, toast } = useOmni();
+  const { s, patch, persist, setHelp, toggleTheme, toggleCollapsed } = useOmni();
   const view = viewFromPath(path);
   const onHome = view === "home";
   const crumb =
@@ -153,19 +154,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               latency
             </div>
           </div>
-          <button
-            className="wallet-btn"
-            type="button"
-            title="Connect wallet"
-            aria-label="Connect wallet"
-            data-label="Wallet · soon"
-            onClick={() => toast("Wallet connect is coming soon")}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4">
-              <circle cx="12" cy="8" r="4" />
-              <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
-            </svg>
-          </button>
+          <WalletMenu />
         </div>
         <Link className="o-home" href="/" title="Home">
           ← Home
