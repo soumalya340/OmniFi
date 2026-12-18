@@ -66,7 +66,7 @@ export function HomeView() {
           <div className="o-feats-head"><span>Coming soon</span></div>
           <div className="o-soon-grid">
                                                 <div className="o-soon-card"><h4>Vault Multisig <span>Soon</span></h4><p>Your shared treasury. A Squads vault where members propose and approve, and the PDA itself signs. Funds never leave it.</p></div>
-            <div className="o-soon-card"><h4>Privacy Rails <span>Soon</span></h4><p>Personal, single-signer. Connect any Solana wallet, shield it through Privacy Cash, and land as ETH on Robinhood from a fresh temporary Base burner.</p></div>
+            <div className="o-soon-card"><h4>Privacy Rails <span>Soon</span></h4><p>Send funds from Solana and receive ETH on Robinhood.</p></div>
             <div className="o-soon-card"><h4>Hooks <span>Soon</span></h4><p>Custom hooks for automated actions and conditional logic on the vault.</p></div>
           </div>
         </div>
