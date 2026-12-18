@@ -6,7 +6,7 @@ export function HomeView() {
   return (
     <section className="view on" id="v-home">
       <div className="o-hero">
-        <p className="o-eyebrow">MULTIPLE PRODUCTS · ONE PLATFORM</p>
+        <p className="o-eyebrow">Three Solana trading tools, one place</p>
         <h1>
           Plan and Execute
           <br />
