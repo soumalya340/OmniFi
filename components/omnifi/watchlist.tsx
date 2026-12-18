@@ -164,7 +164,7 @@ export function WatchlistView() {
           <span>
             {s.watch.length} / 4
           </span>{" "}
-          slots
+          used
         </div>
         <form className="wl-add" onSubmit={onAdd}>
           <select className="t-sel" aria-label="Network" value={net} onChange={(e) => setNet(e.target.value)}>
@@ -175,7 +175,7 @@ export function WatchlistView() {
           </select>
           <div className="t-fld">
             <input
-              placeholder="paste a pool address or GeckoTerminal pool link"
+              placeholder="Paste a pool address or GeckoTerminal link"
               autoComplete="off"
               spellCheck={false}
               value={input}
@@ -183,7 +183,7 @@ export function WatchlistView() {
             />
           </div>
           <button type="submit" className="t-btn">
-            <span>[Enter]</span> add
+            Add pool
           </button>
         </form>
         <p className={msgTone}>
@@ -323,7 +323,7 @@ export function WatchlistView() {
                 </tbody>
               </table>
             </div>
-            <p className="t-note">Sample figures. The live app replays hourly pool history from GeckoTerminal.</p>
+            <p className="t-note">Sample figures. A live version replays hourly pool history from GeckoTerminal.</p>
           </section>
         </>
       ) : null}

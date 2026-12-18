@@ -31,7 +31,8 @@ export type ChartFrame = (typeof FRAMES)[number];
 
 export const VIEWS = {
   home: "Home",
-  "perp-planner": "Trade Planner",
+  connect: "Connect wallet",
+  "perp-planner": "Perp Planner",
   arena: "Arena",
   "lp-toolkit": "LP Toolkit",
   watchlist: "Watchlist",
@@ -39,8 +40,7 @@ export const VIEWS = {
 export type ViewId = keyof typeof VIEWS;
 
 export const NAV = [
-  { href: "/", view: "home", label: "Home", shortcut: "H" },
-  { href: "/perp-planner", view: "perp-planner", label: "Trade Planner", shortcut: "R" },
+  { href: "/perp-planner", view: "perp-planner", label: "Perp Planner", shortcut: "R" },
   { href: "/arena", view: "arena", label: "Arena", shortcut: "P" },
   { href: "/lp-toolkit", view: "lp-toolkit", label: "LP Toolkit", shortcut: "L" },
   { href: "/watchlist", view: "watchlist", label: "Watchlist", shortcut: "W" },
@@ -147,5 +147,6 @@ export const NEWS = [
 export const LS_PERP = "omnifi-html-perp";
 export const LS_PAPER = "omnifi-html-paper";
 export const LS_WATCH = "omnifi-html-watch";
-export const LS_THEME = "omnifi-theme";
+export const LS_DEMO = "omnifi-demo-wallet";
+export const LS_AFTER_CONNECT = "omnifi-after-connect";
 export const LS_SIDE = "omnifi-side";

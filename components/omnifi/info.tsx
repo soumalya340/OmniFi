@@ -28,7 +28,7 @@ export function InfoButton({ text, label }: { text: string; label: string }) {
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        [i]
+        i
       </button>
       <div ref={pop} className={`t-info-pop${open ? " on" : ""}`}>
         {text}

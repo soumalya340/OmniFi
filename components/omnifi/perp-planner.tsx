@@ -49,7 +49,17 @@ export function PerpPlanner({
       next.mark = +mark;
       next.scen = +mark;
     }
-    if (Object.keys(next).length) patch(next);
+    if (Object.keys(next).length) {
+      if (next.entry !== undefined || next.mark !== undefined) {
+        // A full trade link keeps its own prices.
+        next.seeded = true;
+      } else if (next.symbol) {
+        // A link that only names a pair starts from that pair's price, then follows the first live quote.
+        const price = FALLBACK[next.symbol];
+        Object.assign(next, { entry: price, mark: price, scen: price, seeded: false });
+      }
+      patch(next);
+    }
   }, [initialQuery, patch]);
 
   const quote = s.source === "binance" ? "USDC" : "USD";
@@ -71,8 +81,7 @@ export function PerpPlanner({
   const move = (scen / T.entry - 1) * 100;
   const vsNow = (scen / T.mark - 1) * 100;
   const left = liqed ? 0 : Math.max(0, T.margin + (outcome?.gross ?? 0));
-  const cells = 24;
-  const n = Math.round(Math.min(2, left / T.margin) * cells);
+  const share = Math.min(1, left / (T.margin || 1));
   const q24 = s.quotes[s.symbol]?.chg;
   const viewLabel = !Number.isFinite(q24) ? "—" : Math.abs(q24) < 1 ? "sideways" : q24 > 0 ? "up" : "down";
   const desired = Number(tliq);
@@ -83,67 +92,41 @@ export function PerpPlanner({
     [s.mark, s.symbol, s.frame],
   );
   const last = candles[candles.length - 1];
-  const maps = useMemo(() => {
-    const W = 80;
-    const plo = Math.min(T.liquidation, scen, T.entry, T.mark) * 0.985;
-    const phi = Math.max(T.liquidation, scen, T.entry, T.mark) * 1.015;
-    const at = (v: number) => Math.max(0, Math.min(W - 1, Math.round(((v - plo) / (phi - plo || 1)) * (W - 1))));
-    const line = Array(W).fill("─");
-    const il = at(T.liquidation);
-    for (let i = 0; i < W; i++) if (T.direction === 1 ? i < il : i > il) line[i] = "░";
-    line[il] = "┃";
-    line[at(T.entry)] = "◆";
-    line[at(T.mark)] = "│";
-    line[at(scen)] = "●";
-    const lab = (arr: string[], pos: number, txt: string, cls: string) => {
-      const p = Math.min(Math.max(0, pos - Math.floor(txt.length / 2)), W - txt.length);
-      for (let i = 0; i < txt.length; i++) if (arr[p + i] === " ") arr[p + i] = `<span class="${cls}">${txt[i]}</span>`;
-    };
-    const top = Array(W).fill(" ");
-    const bot = Array(W).fill(" ");
-    const bot2 = Array(W).fill(" ");
-    lab(top, at(T.entry), "entry " + px(T.entry), "d");
-    lab(bot, il, "liq " + px(T.liquidation), "r");
-    lab(bot2, at(scen), "scen " + px(scen), "k");
-    const ln = line
-      .map((c) =>
-        c === "░"
-          ? `<span class="r">░</span>`
-          : c === "┃"
-            ? `<span class="r">┃</span>`
-            : c === "●"
-              ? `<span class="k">●</span>`
-              : c === "◆"
-                ? `<span class="w">◆</span>`
-                : c === "│"
-                  ? `<span class="d">│</span>`
-                  : `<span class="f">${c}</span>`,
-      )
-      .join("");
-    return {
-      pmap:
-        top.join("") +
-        "\n" +
-        ln +
-        "\n" +
-        bot.join("") +
-        "\n" +
-        bot2.join("") +
-        "\n<span class=\"d\">" +
-        "lower price".padEnd(Math.max(0, W - 12)) +
-        "higher price</span>",
-      bar: `<span class="d">margin left  </span><span class="${(outcome?.gross ?? 0) < 0 ? "r" : "g"}">${"█".repeat(Math.min(n, cells))}</span><span class="g">${n > cells ? "█".repeat(n - cells) : ""}</span><span class="f">${"░".repeat(Math.max(0, cells - n))}</span><span class="w">  ${money(left)}</span>${liqed ? '<span class="r"> liquidated</span>' : ""}`,
-    };
-  }, [T, scen, outcome, n, cells, left, liqed]);
+  const plo = Math.min(T.liquidation, scen, T.entry, T.mark) * 0.97;
+  const phi = Math.max(T.liquidation, scen, T.entry, T.mark) * 1.03;
+  const pos = (v: number) => Math.max(0, Math.min(100, ((v - plo) / (phi - plo || 1)) * 100));
+  const il = pos(T.liquidation);
+  const zone = T.direction === 1 ? { left: 0, width: `${il}%` } : { left: `${il}%`, right: 0 };
+  const pins = [
+    { key: "entry", v: T.entry, cls: "top", color: "var(--t-text)", label: "entry " + px(T.entry), skip: false },
+    { key: "liq", v: T.liquidation, cls: "bot", color: "var(--t-red)", label: "liq " + px(T.liquidation), skip: false },
+    {
+      key: "now",
+      v: T.mark,
+      cls: "top",
+      color: "var(--t-dim)",
+      label: "now " + px(T.mark),
+      skip: Math.abs(pos(T.mark) - pos(T.entry)) < 12,
+    },
+    {
+      key: "scen",
+      v: scen,
+      cls: "bot dot",
+      color: liqed ? "var(--t-red)" : "var(--t-key)",
+      label: "scenario " + px(scen),
+      skip: Math.abs(pos(scen) - il) < 14,
+    },
+  ];
+  const edge = (x: number) => (x < 8 ? "translateX(0)" : x > 92 ? "translateX(-100%)" : "translateX(-50%)");
 
   return (
     <section className="view on" id="v-perp-planner">
       <div className="t-intro">
-        <h1>Trade Planner</h1>
+        <h1>Perp Planner</h1>
         <p>
-          New to perps? A perpetual futures trade lets you take a leveraged position on a price rising or falling. Enter
-          your margin, leverage, entry, and closing price to see the estimated profit or loss and liquidation level.
-          Funding is not included in the profit or loss estimate, and this planner places no orders.
+          A perpetual future is a leveraged bet on a price rising or falling. Enter your margin, leverage and entry to
+          see the profit or loss at any price and where the position would be liquidated. Fees and funding are not
+          included, and nothing here places an order.
         </p>
       </div>
       <div className="t-grid t-g-setup">
@@ -159,14 +142,18 @@ export function PerpPlanner({
           </div>
           <div className="t-row t-row-top">
             <label className="d" htmlFor="field-symbol">
-              pair <span className="t-hint"><span className="k">[/]</span></span>
+              Pair
             </label>
             <select
               id="field-symbol"
               className="t-sel"
               value={s.symbol}
               onChange={(e) => {
-                patch({ symbol: e.target.value });
+                // A new pair resets the prices to that pair's quote, so entry never carries over from another asset.
+                const symbol = e.target.value;
+                const price = s.quotes[symbol]?.price || FALLBACK[symbol];
+                patch({ symbol, live: { ...s.live, price }, entry: price, mark: price, scen: price });
+                setTliq(String(+(price * (s.side === "long" ? 0.9 : 1.1)).toPrecision(4)));
                 persist();
               }}
             >
@@ -178,7 +165,7 @@ export function PerpPlanner({
             </select>
           </div>
           <div className="t-row">
-            <span className="d">side</span>
+            <span className="d">Side</span>
             <span className="t-chips" role="group" aria-label="Position direction">
               {(["long", "short"] as const).map((side) => (
                 <button
@@ -192,7 +179,7 @@ export function PerpPlanner({
                     persist();
                   }}
                 >
-                  <span className="t-hint">[{side[0]}]</span> {side === "long" ? "↗ long" : "↘ short"}
+                  {side === "long" ? "↗ Long" : "↘ Short"}
                 </button>
               ))}
             </span>
@@ -200,7 +187,7 @@ export function PerpPlanner({
           <div className="t-grid t-pair">
             <div className="t-fldwrap">
               <label className="t-lbl" htmlFor="field-margin">
-                margin
+                Margin
               </label>
               <div className="t-fld">
                 <input
@@ -219,7 +206,7 @@ export function PerpPlanner({
           </div>
           <div className="t-row" style={{ marginTop: 16 }}>
             <label className="d" htmlFor="field-leverage">
-              leverage <span className="t-hint"><span className="k">[-][+]</span></span>
+              Leverage
             </label>
             <span className="t-lev">
               <button
@@ -282,10 +269,10 @@ export function PerpPlanner({
             </span>
           </p>
           <div className="t-hr" />
-          <div className="t-sect">entry price</div>
+          <div className="t-sect">Prices</div>
           <div className="t-row">
             <label className="d" htmlFor="price-source">
-              source
+              Source
             </label>
             <select
               id="price-source"
@@ -309,7 +296,7 @@ export function PerpPlanner({
           </div>
           <p className="t-note t-note-tight">Spot last trade, not a perp mark price.</p>
           <div className="t-row t-row-gap">
-            <span className="d">entry</span>
+            <span className="d">Entry</span>
             <span className="t-chips" role="group" aria-label="Entry price mode">
               {(["manual", "live"] as const).map((mode) => (
                 <button
@@ -325,7 +312,7 @@ export function PerpPlanner({
                     persist();
                   }}
                 >
-                  {mode}
+                  {mode === "manual" ? "Manual" : "Live"}
                 </button>
               ))}
             </span>
@@ -347,10 +334,10 @@ export function PerpPlanner({
           <p className="t-note">
             {s.entryMode === "live"
               ? "Entry follows the live quote."
-              : "For an existing position, enter your actual fill price."}
+              : "For an open position, use your actual fill price."}
           </p>
           <div className="t-row t-row-gap">
-            <span className="d">closing price</span>
+            <span className="d">Current price</span>
             <span className="t-chips" role="group" aria-label="Closing price mode">
               {(["manual", "live"] as const).map((mode) => (
                 <button
@@ -367,7 +354,7 @@ export function PerpPlanner({
                     persist();
                   }}
                 >
-                  {mode}
+                  {mode === "manual" ? "Manual" : "Live"}
                 </button>
               ))}
             </span>
@@ -400,7 +387,6 @@ export function PerpPlanner({
               label="About Result"
               text="Profit or loss at your scenario price, estimated liquidation (isolated margin, 0.5% maintenance), and the price map. Arrow keys move the scenario."
             />
-            <span className="d">live estimate</span>
           </div>
           <div className="t-ttl-r">
             {s.symbol}-{quote} · {s.side} {s.lev}×
@@ -408,11 +394,11 @@ export function PerpPlanner({
           <div className="t-row t-hero">
             <div>
               <div className="d">
-                P&amp;L at scenario price <span className="w num">{px(scen)}</span>
+                P&amp;L at <span className="w num">{px(scen)}</span>
               </div>
               <div className={`t-big num ${liqed ? "r" : tone(outcome?.gross ?? 0)}`}>
                 {liqed ? (
-                  "liquidated"
+                  "Liquidated"
                 ) : (
                   <>
                     {sgn(outcome?.gross ?? 0)}
@@ -422,7 +408,7 @@ export function PerpPlanner({
               </div>
               <div className="d">
                 {liqed ? (
-                  "estimated liquidation occurs first"
+                  "the position is liquidated before this price"
                 ) : (
                   <>
                     <span className={tone(outcome?.roe ?? 0)}>{pct(outcome?.roe ?? 0)}</span> return on margin, before
@@ -432,19 +418,19 @@ export function PerpPlanner({
               </div>
             </div>
             <div className="t-hero-r">
-              <div className="d">Estimated Liquidation Price</div>
+              <div className="d">Est. liquidation</div>
               <div className="t-liq num r">{px(T.liquidation)} USDC</div>
               <div className="d">
                 {T.thresholdReached
-                  ? "current price reached level"
-                  : `${pct(T.distancePercent).replace("+", "")} from current · estimate on spot price`}
+                  ? "current price is past this level"
+                  : `${fmt(T.distancePercent)}% from current price`}
               </div>
             </div>
           </div>
           <div className="t-hr" />
           <div className="t-row">
             <label className="d" htmlFor="field-scenario">
-              scenario price <span className="t-hint"><span className="k">[←][→]</span> ±1% of entry · <span className="k">[0]</span> follow current</span>
+              Scenario price
             </label>
             <span className="d num">
               {pct(move)} vs entry · {pct(vsNow)} vs current
@@ -490,12 +476,14 @@ export function PerpPlanner({
           </div>
           <div className="t-stats t-cols-3">
             <div className="t-stat">
-              <div className="t">margin you put in</div>
+              <div className="t">Margin</div>
               <div className="v num">{money(T.margin)}</div>
-              <div className="s">committed funds</div>
+              <div className="s">
+                at {s.lev}× · {s.side}
+              </div>
             </div>
             <div className="t-stat">
-              <div className="t">position size</div>
+              <div className="t">Position size</div>
               <div className="v num">{fmt(T.notional, 0)} USDC</div>
               <div className="s num">
                 {fmt(T.quantity, 5)} {s.symbol}
@@ -504,21 +492,42 @@ export function PerpPlanner({
             <div className="t-stat">
               <div className="t">P&amp;L at current price</div>
               <div className={`v num ${T.thresholdReached ? "r" : tone(T.current?.gross ?? 0)}`}>
-                {T.thresholdReached ? "liq. first" : `${sgn(T.current?.gross ?? 0)} USDC`}
+                {T.thresholdReached ? "Liquidated" : `${sgn(T.current?.gross ?? 0)} USDC`}
               </div>
-              <div className="s">{T.thresholdReached ? "estimate only" : `${pct(T.current?.roe ?? 0)} on margin`}</div>
+              <div className="s">{T.thresholdReached ? "current price is past liquidation" : `${pct(T.current?.roe ?? 0)} on margin`}</div>
             </div>
           </div>
-          <div className="t-pmap t-bar-row" dangerouslySetInnerHTML={{ __html: maps.bar }} />
+          <div className="o-mbar">
+            <span>Margin left</span>
+            <span className="o-mbar-track">
+              <i className={(outcome?.gross ?? 0) < 0 || liqed ? "is-loss" : ""} style={{ width: `${share * 100}%` }} />
+            </span>
+            <b>{money(left)}</b>
+          </div>
           <div className="t-row t-row-map">
-            <span className="t-sect">price map</span>
+            <span className="t-sect">Price map</span>
             <span className="d">
               {T.thresholdReached
                 ? "current price is past liquidation"
-                : `liquidation ${fmt(T.distancePercent)}% from current`}
+                : `liquidation is ${fmt(T.distancePercent)}% away`}
             </span>
           </div>
-          <div className="t-pmap" id="pmap" dangerouslySetInnerHTML={{ __html: maps.pmap }} />
+          <div className="o-pmap" id="pmap">
+            <div className="o-pmap-rail" />
+            <div className="o-pmap-zone" style={zone} title="liquidation zone" />
+            {pins.map((pin) => {
+              const x = pos(pin.v);
+              return (
+                <div key={pin.key} className={`o-pmap-pin ${pin.cls}`} style={{ left: `${x}%`, color: pin.color }}>
+                  {pin.skip ? null : <span style={{ transform: edge(x) }}>{pin.label}</span>}
+                </div>
+              );
+            })}
+          </div>
+          <div className="o-pmap-ends">
+            <span>lower price</span>
+            <span>higher price</span>
+          </div>
           <div className="t-row t-row-end">
             <span className="t-note">Spot last trade is a reference; check the perp mark on your exchange.</span>
             <span className="t-actions">
@@ -527,7 +536,7 @@ export function PerpPlanner({
                 id="to-paper"
                 href={`/arena/${s.symbol}?side=${s.side}&lev=${s.lev}&margin=${s.margin}`}
               >
-                <span className="k">[p]</span> make a paper call
+                Practise in Arena
               </Link>
               <button
                 type="button"
@@ -549,7 +558,7 @@ export function PerpPlanner({
                     .catch(() => toast(url.toString()));
                 }}
               >
-                <span className="k">[c]</span> copy trade link
+                Copy trade link
               </button>
             </span>
           </div>
@@ -568,12 +577,12 @@ export function PerpPlanner({
             <thead>
               <tr>
                 <th className="l t-cur-col" />
-                <th className="l">leverage</th>
-                <th>position</th>
-                <th>liquidation</th>
-                <th>distance to liq.</th>
-                <th>P&amp;L @ scenario</th>
-                <th>return on margin</th>
+                <th className="l">Leverage</th>
+                <th>Position</th>
+                <th>Liquidation</th>
+                <th>Distance to liq.</th>
+                <th>P&amp;L at scenario</th>
+                <th>Return on margin</th>
               </tr>
             </thead>
             <tbody>
@@ -596,7 +605,7 @@ export function PerpPlanner({
                     <td>{fmt(row.notional, 0)}</td>
                     <td className="r">{px(row.liquidation)}</td>
                     <td>{fmt(row.distancePercent)}%</td>
-                    <td className={dead ? "r" : tone(o?.gross ?? 0)}>{dead ? "liq. first" : sgn(o?.gross ?? 0)}</td>
+                    <td className={dead ? "r" : tone(o?.gross ?? 0)}>{dead ? "liquidated" : sgn(o?.gross ?? 0)}</td>
                     <td className={dead ? "r" : tone(o?.roe ?? 0)}>{dead ? "—" : pct(o?.roe ?? 0)}</td>
                   </tr>
                 );
@@ -608,7 +617,7 @@ export function PerpPlanner({
 
       <details className="t-details t-market" open>
         <summary>
-          market context <span className="d">· chart, news, funding</span>
+          Market context <span className="d">· chart, news, funding</span>
         </summary>
         <section className="t-panel" id="panel-4">
           <div className="t-ttl">
@@ -646,7 +655,6 @@ export function PerpPlanner({
             <h2>
               <b className="k">[5]</b> Why did <span>{s.symbol}</span> move?
             </h2>
-            <span className="d">coingecko market context</span>
           </div>
           <div className="t-stats t-cols-4 t-stats-open">
             <div className="t-stat">
@@ -670,17 +678,16 @@ export function PerpPlanner({
             {Number.isFinite(q24) ? (
               <>
                 {s.symbol} moved <span className={tone(q24)}>{pct(q24)}</span> in 24 hours on{" "}
-                {s.source === "coinbase" ? "Coinbase" : "Binance"}. Recent coverage is listed below. News that coincides
-                with a move did not necessarily cause it.
+                {s.source === "coinbase" ? "Coinbase" : "Binance"}. News that lines up with a move did not necessarily
+                cause it.
               </>
             ) : (
               <>
-                Waiting for a 24h ticker for {s.symbol}. Recent coverage is listed below. This app uses Binance or
-                Coinbase when the network allows.
+                Waiting for a 24h price for {s.symbol}.
               </>
             )}
           </p>
-          <div className="t-sect">recent news</div>
+          <div className="t-sect">Recent news</div>
           <table className="t-table t-news">
             <tbody>
               {NEWS.map((n) => (
@@ -697,7 +704,7 @@ export function PerpPlanner({
             </tbody>
           </table>
           <p className="t-note">
-            bullish/bearish need aligned 1h and 24h moves · sample context ·{" "}
+            Up or down needs the 1h and 24h moves to agree · sample headlines ·{" "}
             <a href="https://www.coingecko.com" target="_blank" rel="noreferrer">
               coingecko
             </a>
@@ -712,20 +719,20 @@ export function PerpPlanner({
               {s.symbol} · {s.side}
             </span>
           </div>
-          <p className="d t-lead">Sample DEX contracts. Intervals vary by venue.</p>
+          <p className="d t-lead">Sample DEX contracts. Funding intervals vary by venue.</p>
           <div className="t-scroll">
             <table className="t-table num">
               <thead>
                 <tr>
                   <th className="l t-cur-col" />
                   <th className="l">#</th>
-                  <th className="l">venue / contract</th>
-                  <th>funding</th>
-                  <th>short side</th>
-                  <th>basis bps</th>
-                  <th>open int</th>
-                  <th>vol 24h</th>
-                  <th>last trade</th>
+                  <th className="l">Venue / contract</th>
+                  <th>Funding</th>
+                  <th>{s.side === "short" ? "Short side" : "Long side"}</th>
+                  <th>Basis bps</th>
+                  <th>Open interest</th>
+                  <th>Vol 24h</th>
+                  <th>Last trade</th>
                 </tr>
               </thead>
               <tbody>
@@ -736,7 +743,7 @@ export function PerpPlanner({
                       <td className="t-cur">{i === 0 ? "›" : ""}</td>
                       <td className="l d">{i + 1}</td>
                       <td className="l">
-                        <span className="w">{f[0]}</span> <span className="d">{f[1]}</span>
+                        <span className="w">{f[0]}</span> <span className="d">{f[1].replace("SOL", s.symbol)}</span>
                       </td>
                       <td>{sgn(f[2], 6)}%</td>
                       <td className={rec ? "g" : "r"}>{rec ? "receives" : "pays"}</td>
@@ -751,7 +758,7 @@ export function PerpPlanner({
             </table>
           </div>
           <p className="t-note">
-            basis = gap to index in bps (1 bp = 0.01%) · funding excluded from calculator P&amp;L ·{" "}
+            Basis is the gap to index in bps (1 bp = 0.01%). Funding is not in the planner P&amp;L.{" "}
             <a href="https://www.coingecko.com/en/exchanges/derivatives/decentralized" target="_blank" rel="noreferrer">
               data by coingecko
             </a>
@@ -770,7 +777,7 @@ export function PerpPlanner({
           <div className="t-grid t-pair">
             <div className="t-fldwrap">
               <label className="t-lbl" htmlFor="field-tliq">
-                desired liquidation
+                Desired liquidation
               </label>
               <div className="t-fld">
                 <input
@@ -784,16 +791,15 @@ export function PerpPlanner({
               </div>
             </div>
             <div>
-              <div className="d">estimated leverage</div>
+              <div className="d">Leverage needed</div>
               <div className={`t-mid num ${lv ? "w" : "d"}`}>{lv ? fmt(lv, 1) + "×" : "—"}</div>
               <p className="t-note">
                 {lv ? (
-                  `round down to ${Math.floor(lv)}× to keep the liquidation at or beyond ${px(desired)}`
+                  `Use ${Math.floor(lv)}× or less to keep liquidation at or beyond ${px(desired)}.`
                 ) : (
-                  <>
-                    <span className="y">!</span> pick a price on the liquidation side of entry (
-                    {s.side === "long" ? "below" : "above"} {px(s.entry)}) reachable within 1–250×
-                  </>
+                  <span className="y">
+                    Pick a price {s.side === "long" ? "below" : "above"} entry ({px(s.entry)}) that 1–250× can reach.
+                  </span>
                 )}
               </p>
             </div>

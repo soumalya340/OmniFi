@@ -14,7 +14,6 @@ import {
   LS_PAPER,
   LS_PERP,
   LS_SIDE,
-  LS_THEME,
   LS_WATCH,
   RISK,
   SAMPLE_POOLS,
@@ -64,7 +63,7 @@ export type OmniState = {
   frame: ChartFrame;
   latency: string;
   netDown: boolean;
-  theme: "terminal-violet" | "terminal-mono";
+  seeded: boolean;
   collapsed: boolean;
   helpOpen: boolean;
   toast: string;
@@ -82,12 +81,12 @@ function frozenQuotes(): Record<string, Quote> {
 
 const SERVER_STATE: OmniState = {
   symbol: "SOL",
-  side: "short",
+  side: "long",
   margin: 490,
   lev: 10,
-  entry: 72.44,
-  mark: 72.44,
-  scen: 72.44,
+  entry: FALLBACK.SOL,
+  mark: FALLBACK.SOL,
+  scen: FALLBACK.SOL,
   entryMode: "manual",
   markMode: "live",
   source: "binance",
@@ -102,9 +101,9 @@ const SERVER_STATE: OmniState = {
   take: 30,
   watch: [],
   frame: "1h",
-  latency: "—",
+  latency: "connecting…",
   netDown: false,
-  theme: "terminal-violet",
+  seeded: false,
   collapsed: false,
   helpOpen: false,
   toast: "",
@@ -131,8 +130,10 @@ function loadPersisted(): OmniState {
       entryMode: saved.entryMode ?? base.entryMode,
       markMode: saved.markMode ?? base.markMode,
       source: saved.source ?? base.source,
+      seeded: saved.seeded === true,
     });
   } catch {}
+  base.scen = base.mark;
   try {
     const paper = JSON.parse(localStorage.getItem(LS_PAPER) || "null");
     if (paper && Number.isFinite(paper.balance) && Array.isArray(paper.calls)) base.paper = paper;
@@ -142,7 +143,6 @@ function loadPersisted(): OmniState {
     if (Array.isArray(wl)) base.watch = wl;
   } catch {}
   try {
-    if (localStorage.getItem(LS_THEME) === "mono") base.theme = "terminal-mono";
     if (localStorage.getItem(LS_SIDE) === "1") base.collapsed = true;
   } catch {}
   return base;
@@ -162,6 +162,7 @@ function persistDisk(cur: OmniState) {
         entryMode: cur.entryMode,
         markMode: cur.markMode,
         source: cur.source,
+        seeded: cur.seeded,
       }),
     );
   } catch {}
@@ -208,7 +209,6 @@ type Ctx = {
   persist: () => void;
   toast: (m: string) => void;
   setHelp: (on: boolean) => void;
-  toggleTheme: () => void;
   toggleCollapsed: () => void;
   settlePaper: () => void;
   openCall: (dir: "up" | "down") => string | null;
@@ -228,9 +228,8 @@ export function OmniFiProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = s.theme;
     document.documentElement.classList.toggle("o-collapsed", s.collapsed);
-  }, [s.theme, s.collapsed]);
+  }, [s.collapsed]);
 
   useEffect(() => {
     let cancelled = false;
@@ -289,11 +288,12 @@ export function OmniFiProvider({ children }: { children: ReactNode }) {
         let mark = prev.mark;
         let entry = prev.entry;
         let scen = prev.scen;
+        let seeded = prev.seeded;
         if (got) {
           if (prev.markMode === "live" && nextPrice && (prev.scen === prev.mark || prev.scen == null))
             scen = nextPrice;
           live = { price: nextPrice, status: "live", at: Date.now() };
-          latency = Math.round(performance.now() - started) + "ms";
+          latency = "live · " + Math.round(performance.now() - started) + " ms";
           netDown = false;
         } else {
           live = {
@@ -303,11 +303,15 @@ export function OmniFiProvider({ children }: { children: ReactNode }) {
           };
           if (!prev.live.price) live = { price: FALLBACK[prev.symbol], status: "stale", at: Date.now() };
           netDown = true;
-          latency = "rpc unreachable";
+          latency = "offline · sample prices";
         }
         if (prev.markMode === "live" && live.price) mark = live.price;
         if (prev.entryMode === "live" && live.price) entry = live.price;
-        return { ...prev, live, latency, netDown, mark, entry, scen };
+        if (!prev.seeded && got && live.price) {
+          entry = mark = scen = live.price;
+          seeded = true;
+        }
+        return { ...prev, live, latency, netDown, mark, entry, scen, seeded };
       });
     }
 
@@ -338,16 +342,6 @@ export function OmniFiProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setHelp = useCallback((on: boolean) => setState((prev) => ({ ...prev, helpOpen: on })), []);
-
-  const toggleTheme = useCallback(() => {
-    setState((prev) => {
-      const next = prev.theme === "terminal-mono" ? "terminal-violet" : "terminal-mono";
-      try {
-        localStorage.setItem(LS_THEME, next.endsWith("mono") ? "mono" : "violet");
-      } catch {}
-      return { ...prev, theme: next };
-    });
-  }, []);
 
   const toggleCollapsed = useCallback(() => {
     setState((prev) => {
@@ -482,7 +476,6 @@ export function OmniFiProvider({ children }: { children: ReactNode }) {
       persist,
       toast,
       setHelp,
-      toggleTheme,
       toggleCollapsed,
       settlePaper,
       openCall,
@@ -496,7 +489,6 @@ export function OmniFiProvider({ children }: { children: ReactNode }) {
       persist,
       toast,
       setHelp,
-      toggleTheme,
       toggleCollapsed,
       settlePaper,
       openCall,

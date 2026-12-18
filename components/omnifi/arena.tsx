@@ -126,18 +126,24 @@ export function ArenaView({
       <div className="paper-modes">
         <span className="w">Arena</span>
         <span className="d">
-          {isHistory ? "· review your completed calls" : isArena ? "· call it up or down" : "· pick an asset, call it up or down"}
+          {isHistory ? "· completed calls" : isArena ? `· ${s.paperAsset}` : "· pick an asset"}
         </span>
         <span className="paper-balance">
           available <strong>{amt(s.paper.balance)}</strong> USDC
         </span>
       </div>
       <div className="paper-record">
-        <span className="g">{st.wins} wins</span>
-        <span className="r">{st.losses} losses</span>
-        <span className="d">{st.draws} draws</span>
-        <span className={st.net >= 0 ? "g" : "r"}>net {amt(st.net)}</span>
-        <span className="d">· saved on this device</span>
+        <span className={st.wins ? "g" : "d"}>
+          {st.wins} {st.wins === 1 ? "win" : "wins"}
+        </span>
+        <span className={st.losses ? "r" : "d"}>
+          {st.losses} {st.losses === 1 ? "loss" : "losses"}
+        </span>
+        <span className="d">
+          {st.draws} {st.draws === 1 ? "draw" : "draws"}
+        </span>
+        <span className={tone(st.net) || "d"}>net {amt(st.net)}</span>
+        <span className="d">· saved in this browser</span>
       </div>
 
       {!isArena ? (
@@ -157,20 +163,18 @@ export function ArenaView({
                   <h2>
                     <b className="k">[1]</b> Assets
                   </h2>
-                  <span className="d">each asset has its own chart and paper calls</span>
+                  <span className="d">select a row, double-click to open</span>
                 </div>
                 <div className="t-scroll">
                   <table className="t-table paper-assets">
                     <thead>
                       <tr>
                         <th className="l t-cur-col" />
-                        <th className="l">
-                          token <span className="d">[j/k]</span>
-                        </th>
-                        <th className="l">name</th>
-                        <th>mark price</th>
+                        <th className="l">Token</th>
+                        <th className="l">Name</th>
+                        <th>Price</th>
                         <th>24h change</th>
-                        <th className="l">trend</th>
+                        <th className="l">Trend</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -208,8 +212,7 @@ export function ArenaView({
                   </table>
                 </div>
                 <p className="t-note">
-                  Hyperliquid perpetual mark prices when the network allows · otherwise Binance spot as a stand-in ·
-                  paper calls place no orders
+                  Binance spot prices when reachable, otherwise sample prices. Paper calls place no orders.
                 </p>
               </section>
               <div className="t-grid t-g2 paper-lobby-bottom">
@@ -218,7 +221,6 @@ export function ArenaView({
                     <h2>
                       <b className="k">[2]</b> Duration
                     </h2>
-                    <span className="d">[←/→]</span>
                   </div>
                   <div className="t-chips paper-duration">
                     {([5, 15] as const).map((d) => (
@@ -246,16 +248,16 @@ export function ArenaView({
                   </div>
                   <div className="t-stats t-cols-3 paper-ready-stats">
                     <div className="t-stat">
-                      <div className="t">available balance</div>
+                      <div className="t">Balance</div>
                       <div className="v num">{amt(s.paper.balance)}</div>
                     </div>
                     <div className="t-stat">
-                      <div className="t">duration</div>
+                      <div className="t">Duration</div>
                       <div className="v num">{s.duration}:00</div>
                     </div>
                     <div className="t-stat">
-                      <div className="t">stop loss</div>
-                      <div className="v">set in arena</div>
+                      <div className="t">Asset</div>
+                      <div className="v">{s.paperAsset}</div>
                     </div>
                   </div>
                   <div className="paper-enter">
@@ -264,7 +266,7 @@ export function ArenaView({
                       className="t-btn paper-primary"
                       onClick={() => router.push("/arena/" + s.paperAsset)}
                     >
-                      [Enter] enter arena · {s.paperAsset} {s.duration} min
+                      Enter arena · {s.paperAsset} {s.duration} min
                     </button>
                   </div>
                 </section>
@@ -342,7 +344,7 @@ export function ArenaView({
               </div>
               <div className="t-ttl-r">
                 <button type="button" className="t-link" onClick={() => router.push("/arena")}>
-                  [m] ‹ change market
+                  ‹ Change market
                 </button>
               </div>
               <div className="paper-chart-head">
@@ -360,7 +362,7 @@ export function ArenaView({
                 </div>
               </div>
               <CandleChart candles={candles} />
-              <p className="t-note">Calls settle from sampled mark quotes. Fast moves between samples may be missed.</p>
+              <p className="t-note">Calls settle on price samples taken every 15 seconds, so very fast wicks can be missed.</p>
             </section>
             <section className="t-panel paper-panel">
               <div className="t-ttl">
@@ -394,14 +396,14 @@ export function ArenaView({
                   <table className="t-table num">
                     <thead>
                       <tr>
-                        <th className="l">call</th>
-                        <th>margin</th>
-                        <th>lev</th>
+                        <th className="l">Call</th>
+                        <th>Margin</th>
+                        <th>Lev</th>
                         <th>SL / TP</th>
-                        <th>entry</th>
-                        <th>now</th>
+                        <th>Entry</th>
+                        <th>Now</th>
                         <th>P&amp;L</th>
-                        <th className="l">status</th>
+                        <th className="l">Status</th>
                         <th />
                       </tr>
                     </thead>
@@ -446,10 +448,9 @@ export function ArenaView({
                 <span className="d">coming soon</span>
               </div>
               <div className="paper-strategy-soon">
-                <strong>Strategy automation is coming soon</strong>
+                <strong>Rule-based paper sessions</strong>
                 <p className="t-note">
-                  Predefined rules, the rule builder, and automated sessions will appear here. Paper calls above are
-                  available now.
+                  Predefined strategies and a no-code rule builder will run here as automated paper sessions.
                 </p>
               </div>
             </section>
@@ -463,9 +464,7 @@ export function ArenaView({
               </div>
               <div className="t-ttl-r">{s.duration} min</div>
               <div className="t-row t-row-top">
-                <span className="k">
-                  leverage <span className="d">[[ ]]</span>
-                </span>
+                <span className="w">Leverage</span>
                 <span className="w num">{s.pLev}×</span>
               </div>
               <input
@@ -476,6 +475,7 @@ export function ArenaView({
                 step={1}
                 value={s.pLev}
                 aria-label="Leverage"
+                style={{ ["--range-fill" as string]: ((s.pLev - 1) / (30 - 1)) * 100 + "%" }}
                 onChange={(e) => patch({ pLev: +e.target.value })}
               />
               <div className="t-row t-row-flush d">
@@ -483,11 +483,11 @@ export function ArenaView({
                 <span>30×</span>
               </div>
               <p className="t-note">
-                Position exposure <span className="w">{amt(s.pMargin * s.pLev)}</span>
+                Exposure <span className="w">{amt(s.pMargin * s.pLev)}</span>
               </p>
               <div className="t-hr" />
               <label className="t-lbl" htmlFor="pmargin">
-                margin amount <span className="d">[1-3]</span>
+                Margin
               </label>
               <div className="t-fld">
                 <span className="d">$</span>
@@ -503,9 +503,9 @@ export function ArenaView({
               </div>
               <div className="t-chips paper-presets">
                 {[
-                  [0.1, "[1] 10%"],
-                  [0.5, "[2] 50%"],
-                  [1, "[3] max"],
+                  [0.1, "10%"],
+                  [0.5, "50%"],
+                  [1, "Max"],
                 ].map(([share, label]) => (
                   <button
                     key={label}
@@ -520,8 +520,8 @@ export function ArenaView({
               <p className="t-note">{amt(s.paper.balance)} available</p>
               <div className="t-hr" />
               <div className="t-row t-row-top">
-                <label className="k" htmlFor="pstop">
-                  stop loss <span className="d">[←/→]</span>
+                <label className="w" htmlFor="pstop">
+                  Stop loss
                 </label>
                 <span className="r num">{s.stop}%</span>
               </div>
@@ -533,6 +533,7 @@ export function ArenaView({
                 max={50}
                 step={5}
                 value={s.stop}
+                style={{ ["--range-fill" as string]: ((s.stop - 5) / (50 - 5)) * 100 + "%" }}
                 onChange={(e) => patch({ stop: +e.target.value })}
               />
               <div className="t-row t-row-flush d">
@@ -540,8 +541,8 @@ export function ArenaView({
                 <span>50% of margin</span>
               </div>
               <div className="t-row" style={{ marginTop: 16 }}>
-                <label className="k" htmlFor="ptake">
-                  take profit <span className="d">[↑/↓]</span>
+                <label className="w" htmlFor="ptake">
+                  Take profit
                 </label>
                 <span className="g num">{s.take}%</span>
               </div>
@@ -553,6 +554,7 @@ export function ArenaView({
                 max={100}
                 step={5}
                 value={s.take}
+                style={{ ["--range-fill" as string]: ((s.take - 5) / (100 - 5)) * 100 + "%" }}
                 onChange={(e) => patch({ take: +e.target.value })}
               />
               <div className="t-row t-row-flush d">
@@ -561,43 +563,43 @@ export function ArenaView({
               </div>
               <div className="paper-outcomes">
                 <div>
-                  <span>worst case loss</span>
+                  <span>Worst case loss</span>
                   <strong className="r">{amt((s.pMargin * s.stop) / 100)}</strong>
                   <small>@ {(s.stop / s.pLev).toFixed(2)}% price move</small>
                 </div>
                 <div>
-                  <span>take profit after fee</span>
+                  <span>Take profit after fee</span>
                   <strong className="g">{amt((s.pMargin * s.take) / 100 * 0.9)}</strong>
                   <small>@ {(s.take / s.pLev).toFixed(2)}% price move</small>
                 </div>
               </div>
               <div className="paper-facts">
                 <div>
-                  <span>settles in</span>
+                  <span>Settles in</span>
                   <b>{s.duration}:00</b>
                 </div>
                 <div>
-                  <span>settlement</span>
-                  <b>sampled mark</b>
+                  <span>Settlement</span>
+                  <b>sampled price</b>
                 </div>
                 <div>
-                  <span>paper fee</span>
+                  <span>Paper fee</span>
                   <b>10% of profit</b>
                 </div>
               </div>
               <div className="paper-call-buttons">
                 <button type="button" className="paper-call-button up" disabled={!can} onClick={() => place("up")}>
-                  [u] ↑ WILL GO UP<small>higher in {s.duration} mins</small>
+                  ↑ Will go up<small>higher in {s.duration} min</small>
                 </button>
                 <button type="button" className="paper-call-button down" disabled={!can} onClick={() => place("down")}>
-                  [d] ↓ WILL GO DOWN<small>lower in {s.duration} mins</small>
+                  ↓ Will go down<small>lower in {s.duration} min</small>
                 </button>
               </div>
               <p className={`t-note r${err ? "" : " hidden"}`} id="paper-err" role="alert">
                 {err}
               </p>
               <p className="t-note">
-                <span className={q.price ? "g" : "y"}>●</span> mark price{" "}
+                <span className={q.price ? "g" : "y"}>●</span> Price{" "}
                 <span className="w num">{q.price ? "$" + px(q.price) : "—"}</span>
               </p>
             </section>

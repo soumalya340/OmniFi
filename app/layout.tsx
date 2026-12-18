@@ -25,7 +25,7 @@ const jetbrains = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "OmniFi",
   description:
-    "OmniFi — plan a leveraged perp, practise it on paper, find LP pools, and watch them. Estimates only. No orders placed.",
+    "OmniFi — plan, execute and see your trades onchain with clarity. Perp planner, paper arena and LP toolkit. Estimates only. No orders placed.",
   icons: { icon: "/favicon.svg" },
 };
 
@@ -37,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      data-theme="terminal-violet"
+      data-theme="terminal"
       className={`${geistSans.variable} ${instrument.variable} ${jetbrains.variable} h-full antialiased`}
       suppressHydrationWarning
     >

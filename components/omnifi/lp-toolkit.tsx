@@ -6,20 +6,28 @@ import { QUICK, SAMPLE_DEX, SAMPLE_POOLS } from "@/lib/omnifi/constants";
 import { usd } from "@/lib/omnifi/format";
 import { useOmni, watchFromSample } from "@/lib/omnifi/store";
 
+type LpStatus =
+  | { kind: "idle" }
+  | { kind: "busy" }
+  | { kind: "found"; pair: string }
+  | { kind: "fallback"; pair: string };
+
 export function LpToolkit() {
   const { s, addWatch, removeWatch, toast } = useOmni();
   const [a, setA] = useState("SOL");
   const [b, setB] = useState("USDC");
-  const [status, setStatus] = useState(
-    "Pick a pair above, then select Find DEXes. This app shows a sample of indexed SOL/USDC pools.",
-  );
+  const [status, setStatus] = useState<LpStatus>({ kind: "idle" });
   const [show, setShow] = useState(false);
 
   const onFind = (e: FormEvent) => {
     e.preventDefault();
-    setStatus("Searching pools… sample results appear immediately.");
+    setStatus({ kind: "busy" });
     window.setTimeout(() => {
-      setStatus(`found ${SAMPLE_POOLS.length} pools for ${a.toUpperCase()} / ${b.toUpperCase()}`);
+      const x = a.trim().toUpperCase();
+      const y = b.trim().toUpperCase();
+      const pair = `${x} / ${y}`;
+      // Only SOL / USDC has sample pools. Any other pair says so and shows that sample.
+      setStatus({ kind: [x, y].sort().join("/") === "SOL/USDC" ? "found" : "fallback", pair });
       setShow(true);
     }, 400);
   };
@@ -116,23 +124,25 @@ export function LpToolkit() {
               setA("SOL");
               setB("USDC");
               setShow(false);
-              setStatus("Pick a pair above, then select Find DEXes.");
+              setStatus({ kind: "idle" });
             }}
           >
             Reset
           </button>
         </form>
         <p className="t-note">
-          {status.startsWith("found") ? (
+          {status.kind === "idle" ? "Pick a pair, then select Find DEXes." : null}
+          {status.kind === "busy" ? "Searching pools…" : null}
+          {status.kind === "found" ? (
             <>
-              <span className="g">found</span> {SAMPLE_POOLS.length} pools for{" "}
-              <span className="w">
-                {a.toUpperCase()} / {b.toUpperCase()}
-              </span>
+              <span className="g">Found</span> {SAMPLE_POOLS.length} pools for <span className="w">{status.pair}</span>
             </>
-          ) : (
-            status
-          )}
+          ) : null}
+          {status.kind === "fallback" ? (
+            <>
+              <span className="y">No sample data for {status.pair}.</span> Showing the SOL / USDC sample instead.
+            </>
+          ) : null}
         </p>
         {show ? (
           <div>
@@ -250,7 +260,7 @@ export function LpToolkit() {
             </div>
           </div>
         ) : null}
-        <p className="t-note">Data from GeckoTerminal pool search in the live data path. This build uses a sample so it opens without a server.</p>
+        <p className="t-note">Pool data from GeckoTerminal. Results below are a SOL / USDC sample.</p>
       </section>
     </section>
   );

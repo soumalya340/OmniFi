@@ -1,191 +1,123 @@
 "use client";
 
-import { useConnect, useConnectedWallet, useDisconnect, useWallets, useWalletStatus } from "@solana/kit-plugin-wallet/react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { useOmni } from "@/lib/omnifi/store";
-import { shortAddress, walletClient } from "@/lib/omnifi/wallet";
+import { shortAddress, useSession } from "@/lib/omnifi/wallet";
 
-const INSTALL = [
-  { name: "Phantom", href: "https://phantom.com/download" },
-  { name: "Solflare", href: "https://solflare.com/download" },
-  { name: "Backpack", href: "https://backpack.app/download" },
-];
+const WALLET_GLYPH = (
+  <svg className="o-wico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a2 2 0 0 1 2 2v1" />
+    <path d="M3 7.5V17a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5.5A2.5 2.5 0 0 1 3 7.5z" />
+    <path d="M16.5 13.5h.01" />
+  </svg>
+);
 
-function errorText(error: unknown) {
-  const msg = error instanceof Error ? error.message : String(error);
-  return /reject|denied|cancel/i.test(msg) ? "Connection request was declined in the wallet" : `Couldn't connect: ${msg}`;
-}
-
-const noop = () => () => {};
-
-function WalletGlyph() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3" />
-      <path d="M21 8h-5a3 3 0 0 0 0 6h5z" />
-    </svg>
-  );
-}
-
-// The wallet store only exists in the browser and is already settled by the first client render,
-// so the server markup can never match it. Render a fixed placeholder through hydration, then swap.
-export function WalletMenu() {
-  const isClient = useSyncExternalStore(noop, () => true, () => false);
-  if (isClient) return <LiveWalletMenu />;
-  return (
-    <div className="wm">
-      <button className="wallet-btn" type="button" aria-label="Connect wallet" data-label="Connect wallet" disabled>
-        <WalletGlyph />
-      </button>
-    </div>
-  );
-}
-
-function WalletIcon({ src }: { src: string }) {
-  // Wallet Standard icons are data URIs supplied by the extension, so next/image adds nothing here.
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img className="wm-icon" src={src} alt="" width={20} height={20} />;
-}
-
-function LiveWalletMenu() {
+/**
+ * `home`: the link in the landing page's top bar. It goes to the connect screen, or into the app once signed in.
+ * `app`: the chip in the sticky top bar of every tool. It opens the account menu.
+ */
+export function WalletMenu({ variant = "app" }: { variant?: "app" | "home" }) {
+  const router = useRouter();
   const { toast } = useOmni();
-  const status = useWalletStatus(walletClient);
-  const wallets = useWallets(walletClient);
-  const connected = useConnectedWallet(walletClient);
-  const connect = useConnect(walletClient);
-  const disconnect = useDisconnect(walletClient);
-  // The menu remembers the address it was opened for, so it closes itself once a connection changes that.
-  const [openFor, setOpenFor] = useState<string | null | undefined>(undefined);
-  const root = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (connect.error) toast(errorText(connect.error));
-  }, [connect.error, toast]);
-
-  const address = connected?.account.address;
-  const open = openFor !== undefined && openFor === (address ?? null);
-  const setOpen = (next: boolean) => setOpenFor(next ? (address ?? null) : undefined);
+  const { ready, session, signOut } = useSession();
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState({ left: 0, top: 0 });
+  const chip = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpenFor(undefined);
+      const t = e.target as Node;
+      if (!menu.current?.contains(t) && !chip.current?.contains(t)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpenFor(undefined);
+      if (e.key === "Escape") setOpen(false);
     };
+    const onResize = () => setOpen(false);
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
     return () => {
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
     };
   }, [open]);
 
-  const busy = status === "connecting" || status === "reconnecting" || status === "disconnecting";
-  const label = address
-    ? shortAddress(address)
-    : status === "connecting"
-      ? "Connecting…"
-      : status === "reconnecting"
-        ? "Reconnecting…"
-        : "Connect wallet";
+  if (variant === "home") {
+    return (
+      <Link
+        className="o-topconnect"
+        data-connected={session ? "1" : "0"}
+        href={session ? "/perp-planner" : "/connect"}
+        title={session ? "Open OmniFi" : "Connect a wallet"}
+      >
+        {session ? shortAddress(session.address) : "Connect wallet"}
+      </Link>
+    );
+  }
+
+  const toggle = () => {
+    if (!session) {
+      router.push("/connect");
+      return;
+    }
+    const r = chip.current?.getBoundingClientRect();
+    if (r) setPos({ left: Math.max(8, Math.min(r.right - 220, window.innerWidth - 232)), top: r.bottom + 8 });
+    setOpen((v) => !v);
+  };
 
   const copy = async () => {
-    if (!address) return;
+    if (!session) return;
+    setOpen(false);
     try {
-      await navigator.clipboard.writeText(address);
+      await navigator.clipboard.writeText(session.address);
       toast("Address copied");
     } catch {
-      toast("Couldn't copy the address");
+      toast(session.address);
     }
   };
 
-  return (
-    <div className="wm" ref={root}>
-      <button
-        className="wallet-btn"
-        type="button"
-        title={address ?? "Connect wallet"}
-        aria-label={address ? `Wallet ${address}` : label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-busy={busy}
-        data-label={label}
-        data-connected={address ? "1" : undefined}
-        disabled={status === "pending"}
-        onClick={() => setOpen(!open)}
-      >
-        {connected ? (
-          <WalletIcon src={connected.wallet.icon} />
-        ) : (
-          <WalletGlyph />
-        )}
-      </button>
+  const disconnect = async () => {
+    setOpen(false);
+    await signOut();
+    toast("Wallet disconnected");
+    router.push("/connect");
+  };
 
-      {open ? (
-        <div className="wm-pop" role="menu" aria-label={address ? "Wallet" : "Choose a wallet"}>
-          {address && connected ? (
-            <>
-              <div className="wm-head">
-                <WalletIcon src={connected.wallet.icon} />
-                <span>{connected.wallet.name}</span>
-              </div>
-              <p className="wm-addr">{address}</p>
-              <button type="button" role="menuitem" className="wm-item" onClick={copy}>
-                Copy address
-              </button>
-              <a
-                role="menuitem"
-                className="wm-item"
-                href={`https://solscan.io/account/${address}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                View on Solscan
-              </a>
-              <button
-                type="button"
-                role="menuitem"
-                className="wm-item"
-                disabled={disconnect.isRunning}
-                onClick={() => {
-                  disconnect.dispatch();
-                  setOpen(false);
-                }}
-              >
-                Disconnect
-              </button>
-            </>
-          ) : wallets.length ? (
-            <>
-              <p className="wm-title">Connect a Solana wallet</p>
-              {wallets.map((w) => (
-                <button
-                  key={w.name}
-                  type="button"
-                  role="menuitem"
-                  className="wm-item"
-                  disabled={busy}
-                  onClick={() => connect.dispatch(w)}
-                >
-                  <WalletIcon src={w.icon} />
-                  {w.name}
-                </button>
-              ))}
-              <p className="wm-note">OmniFi only reads your address. It never asks you to sign.</p>
-            </>
-          ) : (
-            <>
-              <p className="wm-title">No Solana wallet found</p>
-              <p className="wm-note">Install one, then reload this page.</p>
-              {INSTALL.map((w) => (
-                <a key={w.name} role="menuitem" className="wm-item" href={w.href} target="_blank" rel="noreferrer">
-                  Get {w.name}
-                </a>
-              ))}
-            </>
-          )}
+  return (
+    <div className="o-topright">
+      <button
+        ref={chip}
+        type="button"
+        className="o-chip"
+        id="top-acct"
+        data-connected={session ? "1" : "0"}
+        aria-haspopup={session ? "menu" : undefined}
+        aria-expanded={session ? open : undefined}
+        onClick={toggle}
+      >
+        {WALLET_GLYPH}
+        <span id="top-acct-label">{session ? shortAddress(session.address) : ready ? "Connect" : "Wallet"}</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && session ? (
+        <div ref={menu} className="o-acct on" role="menu" style={{ left: pos.left, top: pos.top }}>
+          <div className="o-acct-head">
+            <b>{shortAddress(session.address)}</b>
+            <span>{session.demo ? "Demo wallet · read only" : session.name}</span>
+          </div>
+          <button type="button" role="menuitem" onClick={copy}>
+            Copy address
+          </button>
+          <button type="button" role="menuitem" className="is-danger" onClick={disconnect}>
+            Disconnect
+          </button>
         </div>
       ) : null}
     </div>
