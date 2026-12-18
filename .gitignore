@@ -11,6 +11,6 @@ deps
 video
 infographic
 docs
-misc
+misc/** */
 motion
 Screenshots
