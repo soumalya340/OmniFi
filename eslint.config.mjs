@@ -13,7 +13,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     // A reference checkout of the original Vite app, not part of this project.
-    "deps/**",
+    "deps/**", "scripts/**", "build/**",
   ]),
 ]);
 

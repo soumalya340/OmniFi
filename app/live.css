@@ -140,6 +140,7 @@
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
 
 /* ---------- LP Toolkit results ---------- */
+#v-lp-toolkit .t-scroll { position: relative; }
 .toolkit-loading { display: grid; gap: 16px; }
 .toolkit-empty { padding-block: 20px; color: var(--fg-3); font-size: 14px; line-height: 20px; }
 .toolkit-note { color: var(--fg-3); }
@@ -156,3 +157,10 @@
 /* ---------- account menu ---------- */
 .o-acct-head .o-acct-net { display: block; margin-top: 4px; font-size: 11px; font-variant-numeric: tabular-nums; }
 .o-acct { width: 260px; }
+
+/* ---------- RWA pools ---------- */
+.rwa-heading { flex-wrap: wrap; align-items: center; }
+.rwa-heading .d { margin-left: auto; font-size: 13px; }
+#rwa-pools .toolkit-table { white-space: nowrap; }
+.rwa-filters { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+.rwa-search { flex: 1 1 240px; }

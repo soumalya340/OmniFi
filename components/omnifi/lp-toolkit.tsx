@@ -6,6 +6,7 @@ import { usd } from "@/lib/omnifi/format";
 import { MAX_POOLS, poolKey, useWatchlist } from "@/lib/omnifi/watchlist";
 import type { DexGroup, LpPool } from "@/lib/server/lpToolkit";
 import { InfoButton } from "./info";
+import { RwaPools } from "./rwa-pools";
 import { Skeleton } from "./ui";
 
 const QUICK = ["SOL", "USDC", "USDT", "ETH", "WBTC", "JUP", "BONK"];
@@ -338,7 +339,8 @@ export function LpToolkit() {
         </h1>
         <p>
           A liquidity pool lets traders swap two tokens. Choose a token pair to find pools across exchanges and chains, compare their liquidity and trading volume,
-          and add pools you want to follow to your watchlist.
+          and add pools you want to follow to your watchlist.{" "}
+          <a href="#rwa-pools">Browse RWA pools ↓</a>
         </p>
       </header>
       <section className="t-panel">
@@ -373,6 +375,7 @@ export function LpToolkit() {
         {state.status === "done" && state.pools.length ? <Results state={state} /> : null}
         <p className="t-note toolkit-note">Pool data from GeckoTerminal. Matches name, symbol or address on either side of a pool. Indexed pools only.</p>
       </section>
+      <RwaPools />
     </section>
   );
 }
