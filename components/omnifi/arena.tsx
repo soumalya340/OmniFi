@@ -93,6 +93,16 @@ function Arena({ mode, routeAsset, query }: { mode: "lobby" | "history" | "trade
   }, [routeAsset, setSavedAsset]);
 
   const quote = market.quotes[asset];
+  // The side is only a preview until Book is pressed: long/short can be switched freely.
+  const [side, setSide] = useState<"up" | "down" | null>(planSide);
+  // The price at which a stop loss (sign -1) or take profit (+1) would trigger, from the live price.
+  // An up call profits when price rises, a down call when it falls; before a side is chosen both show.
+  const triggers = (movePct: number, sign: 1 | -1) => {
+    const entry = quote?.price;
+    if (!entry || !Number.isFinite(entry)) return "";
+    const at = (direction: "up" | "down") => price(entry * (1 + ((direction === "up" ? sign : -sign) * movePct) / 100));
+    return side ? ` · ${at(side)}` : ` · ↑ ${at("up")} · ↓ ${at("down")}`;
+  };
   const chartSymbol = tradingViewSymbol("binance", asset, "USDT");
   const chartUrl = chartSymbol ? tradingViewChartUrl(chartSymbol) : "https://www.tradingview.com/";
   const candleState = useHlCandles(asset, frame, isArena);
@@ -142,7 +152,8 @@ function Arena({ mode, routeAsset, query }: { mode: "lobby" | "history" | "trade
         if (key === "Enter") router.push("/arena/" + selected);
       } else if (isArena) {
         if (key === "m") router.push("/arena");
-        if (key === "u" || key === "d") open(key === "u" ? "up" : "down");
+        if (key === "u" || key === "d") setSide(key === "u" ? "up" : "down");
+        if (key === "b" && side) open(side);
         if (key === "1" || key === "2" || key === "3") setMargin((paper.balance * [0.1, 0.5, 1][Number(key) - 1]).toFixed(2));
         if (key === "[" || key === "]") setLeverage((current) => Math.max(1, Math.min(30, current + (key === "]" ? 1 : -1))));
         if (key === "ArrowLeft" || key === "ArrowRight") {
@@ -626,7 +637,7 @@ function Arena({ mode, routeAsset, query }: { mode: "lobby" | "history" | "trade
                 <label className="w" htmlFor="paper-stop">
                   Stop loss
                 </label>
-                <span className="r num">{stop}%</span>
+                <span className="r num">{stop}%{triggers(stop / leverage, -1)} · lose {amount((callMargin * stop) / 100)}</span>
               </div>
               <input
                 className="t-range"
@@ -647,7 +658,7 @@ function Arena({ mode, routeAsset, query }: { mode: "lobby" | "history" | "trade
                 <label className="w" htmlFor="paper-take">
                   Take profit
                 </label>
-                <span className="g num">{take}%</span>
+                <span className="g num">{take}%{triggers(take / leverage, 1)} · gain {amount((callMargin * take) / 100)}</span>
               </div>
               <input
                 className="t-range"
@@ -690,14 +701,18 @@ function Arena({ mode, routeAsset, query }: { mode: "lobby" | "history" | "trade
                   <b>10% of profit</b>
                 </div>
               </div>
-              <div className="paper-call-buttons">
-                <button type="button" className={`paper-call-button up${planSide === "up" ? " is-planned" : ""}`} disabled={!canCall} onClick={() => open("up")}>
-                  ↑ Will go up<small>higher in {duration} min</small>
+              <div className="paper-call-buttons" role="group" aria-label="Call direction">
+                <button type="button" className={`paper-call-button up${side === "up" ? " is-selected" : ""}`} aria-pressed={side === "up"} onClick={() => setSide("up")}>
+                  ↑ Long<small>higher in {duration} min</small>
                 </button>
-                <button type="button" className={`paper-call-button down${planSide === "down" ? " is-planned" : ""}`} disabled={!canCall} onClick={() => open("down")}>
-                  ↓ Will go down<small>lower in {duration} min</small>
+                <button type="button" className={`paper-call-button down${side === "down" ? " is-selected" : ""}`} aria-pressed={side === "down"} onClick={() => setSide("down")}>
+                  ↓ Short<small>lower in {duration} min</small>
                 </button>
               </div>
+              <button type="button" className="t-btn paper-book" disabled={!side || !canCall} onClick={() => side && open(side)}>
+                {side ? `Book ${side === "up" ? "long" : "short"} paper trade` : "Choose long or short to book"}
+              </button>
+              <p className="t-note">Long and short only preview your stop loss and take profit prices. Nothing starts until you press Book.</p>
               {error ? (
                 <p className="t-note r" role="alert">
                   {error}

@@ -164,3 +164,13 @@
 #rwa-pools .toolkit-table { white-space: nowrap; }
 .rwa-filters { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
 .rwa-search { flex: 1 1 240px; }
+
+.t-row-top, .paper-take-row { flex-wrap: wrap; gap: 4px 12px; }
+.t-row-top > .num, .paper-take-row > .num { margin-left: auto; text-align: right; }
+
+.paper-call-button.is-selected { background: var(--t-row); border-width: 2px; }
+.paper-call-buttons { grid-template-columns: 1fr 1fr; margin-bottom: 8px; }
+.paper-book { width: 100%; padding: 12px; }
+
+/* The field wrapper already shows focus with its border, so the input inside gets no second white outline. */
+.t-fld input:focus-visible, .token-box input:focus-visible, .t-lev-v input:focus-visible { outline: 0; }
